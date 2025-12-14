@@ -406,9 +406,23 @@ options:
 
 Day 5: Install nginx-ingress (Local) 🆕
 ───────────────────────────────────────────────
-□ Add nginx-ingress Helm repo:
+
+> [!IMPORTANT]
+> **PowerShell Users**: PowerShell does NOT support `\` for line continuation like Bash.
+> All commands must be written on a SINGLE LINE. The examples below show both formats.
+
+> [!WARNING]
+> **ServiceMonitor Dependency**: If you enable `serviceMonitor.enabled: true` in values,
+> you MUST install `kube-prometheus-stack` FIRST to get the ServiceMonitor CRDs.
+> Otherwise you'll get: `no matches for kind "ServiceMonitor" in version "monitoring.coreos.com/v1"`
+
+□ Add Helm repos:
   helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
   helm repo update
+
+□ Install Prometheus Stack FIRST (required for ServiceMonitor CRDs):
+  helm install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
 
 □ Create local nginx-ingress values:
 ```
@@ -438,19 +452,37 @@ controller:
 
 ```
 □ Install nginx-ingress:
+  # Bash/Linux/Mac (multi-line with \):
   helm install ingress-nginx ingress-nginx/ingress-nginx \
     -n ingress-nginx --create-namespace \
     -f infrastructure/nginx-ingress/values-local.yaml
 
+  # PowerShell (SINGLE LINE - copy this entire line):
+  helm install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f infrastructure/nginx-ingress/values-local.yaml
+
 □ Wait for nginx-ingress to be ready:
+  # Bash/Linux/Mac:
   kubectl wait --namespace ingress-nginx \
     --for=condition=ready pod \
     --selector=app.kubernetes.io/component=controller \
     --timeout=120s
 
+  # PowerShell (SINGLE LINE):
+  kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
+
 □ Verify nginx-ingress:
   kubectl get pods -n ingress-nginx
   kubectl get svc -n ingress-nginx
+
+□ Access Grafana (bonus - from prometheus stack):
+  # Get password:
+  kubectl --namespace monitoring get secrets prometheus-grafana -o jsonpath="{.data.admin-password}" | base64 -d
+  # PowerShell alternative for password:
+  kubectl --namespace monitoring get secrets prometheus-grafana -o jsonpath="{.data.admin-password}" | ForEach-Object { [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)) }
+  
+  # Port forward to access Grafana:
+  kubectl --namespace monitoring port-forward svc/prometheus-grafana 3000:80
+  # Open http://localhost:3000 (user: admin)
 
 Day 6-7: Install Linkerd (Local)
 ───────────────────────────────────────────────
