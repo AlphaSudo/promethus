@@ -218,21 +218,23 @@ prometheus/
 │           └── patches/
 │               └── prod-resources.yaml
 │
-├── app/                                # Spring Boot Application
+├── app/                                # Spring Boot Application (Java 21 + Virtual Threads)
 │   ├── src/
-│   │   └── main/kotlin/com/prometheus/
+│   │   └── main/java/com/prometheus/
 │   │       ├── domain/
 │   │       │   ├── model/
 │   │       │   ├── event/
-│   │       │   │   ├── DomainEvent.kt
-│   │       │   │   └── EventMetadata.kt  # Versioning support
+│   │       │   │   ├── DomainEvent.java
+│   │       │   │   └── EventMetadata.java  # Versioning support
 │   │       │   ├── service/
 │   │       │   └── snapshot/             # Snapshot strategy
 │   │       ├── infrastructure/
+│   │       │   └── config/
+│   │       │       └── VirtualThreadConfig.java  # Virtual threads configuration
 │   │       └── api/
 │   ├── Dockerfile
 │   ├── Dockerfile.dev                  # Dev image with hot-reload
-│   ├── build.gradle.kts
+│   ├── build.gradle.kts                # Java 21 configuration
 │   └── Tiltfile                        # Tilt configuration
 │
 ├── monitoring/
@@ -705,8 +707,11 @@ COPY src src
 ENV SPRING_DEVTOOLS_RESTART_ENABLED=true
 ENV SPRING_DEVTOOLS_LIVERELOAD_ENABLED=true
 
-# Run with Gradle bootRun for hot-reload
-CMD ["./gradlew", "bootRun", "--no-daemon"]
+# Enable Java 21 Virtual Threads (Project Loom)
+ENV JAVA_OPTS="--enable-preview"
+
+# Run with Gradle bootRun for hot-reload (Java 21 Virtual Threads enabled)
+CMD ["./gradlew", "bootRun", "--no-daemon", "-Dspring.threads.virtual.enabled=true"]
 ```
 
 ```
@@ -720,7 +725,7 @@ Day 4-5: Run Tilt
   # Tilt automatically opens http://localhost:10350
 
 □ Verify hot-reload:
-  - Edit a Kotlin file
+  - Edit a Java file
   - Watch Tilt detect change
   - Watch app rebuild and redeploy
   - Test immediately at http://localhost:8080
@@ -973,14 +978,44 @@ Week 4: OpenTelemetry Integration 🆕
 ```
 
 ```kotlin
-// app/build.gradle.kts
+// app/build.gradle.kts - Java 21 + Virtual Threads + OpenTelemetry
+plugins {
+    java
+    id("org.springframework.boot") version "3.2.1"
+    id("io.spring.dependency-management") version "1.1.4"
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+}
+
 dependencies {
+    // Spring Boot Starters
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    
+    // Redis
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    
     // OpenTelemetry Auto-Instrumentation
     implementation("io.opentelemetry:opentelemetry-api:1.34.0")
     implementation("io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter:2.0.0")
     
     // Micrometer → OpenTelemetry bridge
     implementation("io.micrometer:micrometer-tracing-bridge-otel")
+    
+    // Database
+    runtimeOnly("org.postgresql:postgresql")
+    
+    // Testing
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.testcontainers:postgresql")
 }
 ```
 
@@ -990,6 +1025,26 @@ dependencies {
 
 ```yaml
 # app/src/main/resources/application.yaml
+
+# ═══════════════════════════════════════════════════════════════════════════
+# JAVA 21 VIRTUAL THREADS CONFIGURATION (Project Loom)
+# ═══════════════════════════════════════════════════════════════════════════
+# Virtual threads provide lightweight concurrency for I/O-bound operations.
+# Each HTTP request runs on its own virtual thread - no need for reactive code!
+spring:
+  threads:
+    virtual:
+      enabled: true  # 🚀 Enable Virtual Threads for all Spring components
+
+# Tomcat will automatically use virtual threads for request handling
+server:
+  tomcat:
+    threads:
+      max: 200  # With virtual threads, this is just a soft limit
+  
+# ═══════════════════════════════════════════════════════════════════════════
+# OBSERVABILITY CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════
 management:
   tracing:
     sampling:
@@ -1011,6 +1066,158 @@ otel:
   - Open Grafana → Explore → Tempo
   - Search for service: prometheus-banking
   - Click traces to see request flow + latency breakdown
+```
+
+#### Java 21 Virtual Threads Configuration 🧵
+
+```
+□ Create Virtual Threads Configuration class:
+```
+
+```java
+// app/src/main/java/com/prometheus/infrastructure/config/VirtualThreadConfig.java
+package com.prometheus.infrastructure.config;
+
+import org.springframework.boot.web.embedded.tomcat.TomcatProtocolHandlerCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.core.task.support.TaskExecutorAdapter;
+import org.springframework.scheduling.annotation.EnableAsync;
+
+import java.util.concurrent.Executors;
+
+/**
+ * Java 21 Virtual Threads Configuration
+ * 
+ * Virtual threads (Project Loom) provide:
+ * - Lightweight threads (millions can run concurrently)
+ * - No need for reactive programming complexity
+ * - Simple blocking code with async performance
+ * - Perfect for I/O-bound operations (database, HTTP calls, etc.)
+ */
+@Configuration
+@EnableAsync
+public class VirtualThreadConfig {
+
+    /**
+     * Virtual thread executor for @Async methods
+     * Each async call runs on its own virtual thread
+     */
+    @Bean
+    public AsyncTaskExecutor applicationTaskExecutor() {
+        return new TaskExecutorAdapter(
+            Executors.newVirtualThreadPerTaskExecutor()
+        );
+    }
+
+    /**
+     * Configure Tomcat to use virtual threads for HTTP request handling
+     * Spring Boot 3.2+ handles this automatically when spring.threads.virtual.enabled=true
+     */
+    @Bean
+    public TomcatProtocolHandlerCustomizer<?> protocolHandlerVirtualThreadExecutorCustomizer() {
+        return protocolHandler -> {
+            protocolHandler.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        };
+    }
+}
+```
+
+```
+□ Example Domain Service using Virtual Threads:
+```
+
+```java
+// app/src/main/java/com/prometheus/domain/service/AccountService.java
+package com.prometheus.domain.service;
+
+import com.prometheus.domain.model.Account;
+import com.prometheus.domain.model.Money;
+import com.prometheus.domain.model.AccountId;
+import com.prometheus.infrastructure.repository.EventStoreRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Async;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.StructuredTaskScope;
+
+/**
+ * Account Service - leverages Java 21 Virtual Threads
+ * 
+ * With virtual threads, blocking I/O operations don't waste platform threads.
+ * Write simple, synchronous code and get async performance!
+ */
+@Service
+public class AccountService {
+
+    private final EventStoreRepository eventStore;
+    private final BalanceCacheRepository balanceCache;
+
+    public AccountService(EventStoreRepository eventStore, 
+                         BalanceCacheRepository balanceCache) {
+        this.eventStore = eventStore;
+        this.balanceCache = balanceCache;
+    }
+
+    /**
+     * Simple synchronous code - virtual threads handle concurrency
+     * No reactive types (Mono/Flux) needed!
+     */
+    public Account createAccount(String ownerId) {
+        var account = Account.create(ownerId);
+        eventStore.save(account);          // Blocking I/O - runs on virtual thread
+        balanceCache.cache(account);       // Blocking I/O - runs on virtual thread
+        return account;
+    }
+
+    /**
+     * Parallel operations using Structured Concurrency (Java 21 Preview)
+     * Both operations run concurrently on separate virtual threads
+     */
+    public AccountDetails getAccountDetails(AccountId accountId) {
+        try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+            // Fork parallel tasks - each runs on its own virtual thread
+            var accountFuture = scope.fork(() -> eventStore.load(accountId));
+            var balanceFuture = scope.fork(() -> balanceCache.getBalance(accountId));
+            
+            // Wait for all tasks to complete
+            scope.join().throwIfFailed();
+            
+            return new AccountDetails(
+                accountFuture.get(),
+                balanceFuture.get()
+            );
+        }
+    }
+
+    /**
+     * @Async methods automatically use virtual thread executor
+     * Fire-and-forget pattern for background processing
+     */
+    @Async
+    public CompletableFuture<Void> processTransactionAsync(TransactionId id) {
+        // This runs on a virtual thread
+        var transaction = transactionRepository.load(id);
+        auditService.log(transaction);
+        notificationService.send(transaction);
+        return CompletableFuture.completedFuture(null);
+    }
+}
+```
+
+```
+□ Virtual Threads Benefits for Banking Platform:
+  - Database queries: Each query blocks its virtual thread, not platform thread
+  - Redis cache: High-throughput with simple blocking code
+  - Keycloak integration: Token validation doesn't block other requests
+  - Event sourcing: Event loading/saving is naturally I/O-bound
+  
+□ Performance expectations with Virtual Threads:
+  - Handle 10,000+ concurrent requests with minimal platform threads
+  - No thread pool exhaustion during database latency spikes
+  - Simpler code than reactive alternatives (WebFlux)
+  - Compatible with existing blocking libraries (JDBC, Redis clients)
 ```
 
 ### Month 5: Testing & Polish (Still Local!) 🧪
