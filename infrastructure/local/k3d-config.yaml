@@ -1,0 +1,36 @@
+# infrastructure/local/k3d-config.yaml
+# k3d cluster configuration for local Prometheus development
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: prometheus-local
+servers: 1
+agents: 0
+image: rancher/k3s:v1.29.0-k3s1
+ports:
+  - port: 80:80
+    nodeFilters:
+      - loadbalancer
+  - port: 443:443
+    nodeFilters:
+      - loadbalancer
+  - port: 15432:5432  # PostgreSQL (for local tools)
+    nodeFilters:
+      - loadbalancer
+registries:
+  create:
+    name: prometheus-registry
+    host: "0.0.0.0"
+    hostPort: "5111"
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
