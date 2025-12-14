@@ -1,5 +1,5 @@
 # infrastructure/nginx-ingress/values-local.yaml
-# nginx-ingress configuration for local k3d development (lightweight)
+# nginx-ingress configuration for local k3d development (LIGHTWEIGHT - no ServiceMonitor)
 controller:
   replicaCount: 1
   resources:
@@ -11,10 +11,9 @@ controller:
       memory: 128Mi
   service:
     type: LoadBalancer
+  # DISABLED: ServiceMonitor requires heavy Prometheus stack
   metrics:
-    enabled: true
-    serviceMonitor:
-      enabled: true
+    enabled: false
   config:
     use-forwarded-headers: "true"
     compute-full-forwarded-for: "true"
