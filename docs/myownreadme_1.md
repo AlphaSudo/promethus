@@ -340,3 +340,167 @@ helm install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create
 kubectl get pods -n ingress-nginx
 kubectl get pods -n monitoring
 ```
+
+---
+
+## Day 6-7: Install Linkerd (Service Mesh) 🔗
+
+### ⚠️ ملاحظات هامة
+
+#### 1. Lightweight Local Setup
+لتوفير الموارد، تم تعطيل Prometheus Stack لأنه كان يستهلك 500% CPU.
+الإعداد الحالي خفيف ويعمل على Docker Desktop بـ 3.7GB RAM.
+
+#### 2. Linkerd CLI Download
+بدلاً من chocolatey (يحتاج admin)، تم تنزيل CLI مباشرة:
+```powershell
+Invoke-WebRequest -Uri "https://github.com/linkerd/linkerd2/releases/download/stable-2.14.10/linkerd2-cli-stable-2.14.10-windows.exe" -OutFile "$env:USERPROFILE\linkerd.exe"
+```
+
+---
+
+### الخطوة 1: التحقق من المتطلبات
+
+```powershell
+# التحقق من إصدار CLI
+& "$env:USERPROFILE\linkerd.exe" version --client
+
+# فحص ما قبل التثبيت
+& "$env:USERPROFILE\linkerd.exe" check --pre
+```
+
+**النتيجة المتوقعة:**
+```
+kubernetes-api
+--------------
+√ can initialize the client
+√ can query the Kubernetes API
+
+Status check results are √
+```
+
+---
+
+### الخطوة 2: تثبيت Linkerd CRDs
+
+```powershell
+& "$env:USERPROFILE\linkerd.exe" install --crds | kubectl apply -f -
+```
+
+**ما يتم تثبيته:**
+- CustomResourceDefinitions للـ AuthorizationPolicies
+- ServerAuthorizations
+- Servers و HTTPRoutes
+
+---
+
+### الخطوة 3: تثبيت Control Plane
+
+```powershell
+# تثبيت بالإعدادات الافتراضية (الأفضل للاستقرار)
+& "$env:USERPROFILE\linkerd.exe" install | kubectl apply -f -
+```
+
+> ⚠️ **لا تستخدم resource limits منخفضة جداً!**
+> الأمر التالي سيفشل:
+> ```powershell
+> # ❌ هذا لن يعمل - limits منخفضة جداً
+> --set proxy.resources.cpu.limit=50m
+> ```
+
+---
+
+### الخطوة 4: التحقق من التثبيت
+
+```powershell
+# فحص شامل لكل مكونات Linkerd
+& "$env:USERPROFILE\linkerd.exe" check
+```
+
+**النتيجة المتوقعة:**
+```
+linkerd-existence
+-----------------
+√ 'linkerd-config' config map exists
+√ control plane replica sets are ready
+
+linkerd-identity
+----------------
+√ certificate config is valid
+√ trust anchors are using supported crypto algorithm
+
+Status check results are √
+```
+
+---
+
+### الخطوة 5: عرض Pods
+
+```powershell
+kubectl get pods -n linkerd
+```
+
+**النتيجة المتوقعة:**
+```
+NAME                                     READY   STATUS    RESTARTS   AGE
+linkerd-identity-xxxxxxxxx-xxxxx         2/2     Running   0          2m
+linkerd-proxy-injector-xxxxxxxxx-xxxxx   2/2     Running   0          2m
+linkerd-destination-xxxxxxxxx-xxxxx      4/4     Running   0          2m
+```
+
+---
+
+### المكونات الأساسية لـ Linkerd:
+
+| Component | الوظيفة |
+|-----------|---------|
+| **linkerd-identity** | إدارة الـ TLS certificates للـ mTLS |
+| **linkerd-destination** | الـ service discovery و traffic policies |
+| **linkerd-proxy-injector** | حقن الـ sidecar proxy تلقائياً |
+
+---
+
+### ملخص الأوامر بالترتيب الصحيح
+
+```powershell
+# 1. تنزيل Linkerd CLI
+Invoke-WebRequest -Uri "https://github.com/linkerd/linkerd2/releases/download/stable-2.14.10/linkerd2-cli-stable-2.14.10-windows.exe" -OutFile "$env:USERPROFILE\linkerd.exe"
+
+# 2. التحقق من المتطلبات
+& "$env:USERPROFILE\linkerd.exe" check --pre
+
+# 3. تثبيت CRDs
+& "$env:USERPROFILE\linkerd.exe" install --crds | kubectl apply -f -
+
+# 4. تثبيت Control Plane
+& "$env:USERPROFILE\linkerd.exe" install | kubectl apply -f -
+
+# 5. التحقق من التثبيت
+& "$env:USERPROFILE\linkerd.exe" check
+
+# 6. عرض Pods
+kubectl get pods -n linkerd
+```
+
+---
+
+## ✅ ملخص Week 1 Complete!
+
+| Day | Task | Status |
+|-----|------|--------|
+| Day 1-2 | Prerequisites (Docker, kubectl, k3d, Helm, Tilt) | ✅ |
+| Day 3-4 | Create k3d Cluster | ✅ |
+| Day 5 | Install nginx-ingress | ✅ |
+| Day 6-7 | Install Linkerd | ✅ |
+
+### المكونات الحالية:
+```
+k3d-prometheus-local (cluster)
+├── ingress-nginx (namespace)
+│   └── ingress-nginx-controller (LoadBalancer: 80, 443)
+└── linkerd (namespace)
+    ├── linkerd-identity
+    ├── linkerd-destination
+    └── linkerd-proxy-injector
+```
+
