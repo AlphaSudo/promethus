@@ -182,3 +182,161 @@ k3d-prometheus-local-server-0   Ready    control-plane,master   87s   v1.29.0+k3
 * `ROLES`: control-plane, master → node أساسي يتحكم بالكلستر
 * `AGE`: عمر node منذ الإنشاء
 * `VERSION`: نسخة Kubernetes / k3s
+
+---
+
+## Day 5: Install nginx-ingress (Local) 🆕
+
+### ⚠️ ملاحظات هامة قبل البدء
+
+#### 1. PowerShell لا يدعم `\` لاستكمال الأسطر
+في Bash/Linux، يمكنك كتابة الأوامر الطويلة على عدة أسطر باستخدام `\`:
+```bash
+# ❌ هذا يعمل في Bash فقط، لن يعمل في PowerShell!
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  -n ingress-nginx --create-namespace \
+  -f infrastructure/nginx-ingress/values-local.yaml
+```
+
+**في PowerShell، يجب كتابة الأمر كله على سطر واحد:**
+```powershell
+# ✅ الطريقة الصحيحة في PowerShell
+helm install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f infrastructure/nginx-ingress/values-local.yaml
+```
+
+#### 2. ServiceMonitor يحتاج Prometheus CRDs أولاً
+إذا كان ملف `values-local.yaml` يحتوي على:
+```yaml
+metrics:
+  serviceMonitor:
+    enabled: true
+```
+ستحصل على خطأ:
+```
+Error: no matches for kind "ServiceMonitor" in version "monitoring.coreos.com/v1"
+ensure CRDs are installed first
+```
+
+**الحل:** يجب تثبيت `kube-prometheus-stack` أولاً قبل nginx-ingress.
+
+---
+
+### الخطوة 1: إضافة Helm repos
+
+```powershell
+# إضافة nginx-ingress repo
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+
+# إضافة prometheus-community repo (مطلوب لـ ServiceMonitor CRDs)
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+
+# تحديث الـ repos
+helm repo update
+```
+
+---
+
+### الخطوة 2: تثبيت Prometheus Stack أولاً (مطلوب لـ ServiceMonitor)
+
+```powershell
+helm install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
+```
+
+**ما يتم تثبيته:**
+- Prometheus (لجمع الـ metrics)
+- Grafana (لعرض الـ dashboards)
+- Alertmanager (للتنبيهات)
+- ServiceMonitor CRDs (مطلوب لـ nginx-ingress)
+
+**للحصول على كلمة مرور Grafana:**
+```powershell
+kubectl --namespace monitoring get secrets prometheus-grafana -o jsonpath="{.data.admin-password}" | ForEach-Object { [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)) }
+```
+
+**للوصول لـ Grafana:**
+```powershell
+kubectl --namespace monitoring port-forward svc/prometheus-grafana 3000:80
+# ثم افتح http://localhost:3000 (المستخدم: admin)
+```
+
+---
+
+### الخطوة 3: إنشاء ملف إعدادات nginx-ingress
+
+```yaml
+# infrastructure/nginx-ingress/values-local.yaml
+controller:
+  replicaCount: 1                    # نسخة واحدة فقط للتطوير المحلي
+  resources:
+    requests:
+      cpu: 50m                       # طلب CPU منخفض
+      memory: 90Mi                   # طلب ذاكرة منخفضة
+    limits:
+      cpu: 200m                      # حد أقصى للـ CPU
+      memory: 128Mi                  # حد أقصى للذاكرة
+  service:
+    type: LoadBalancer               # نوع الخدمة: LoadBalancer
+  metrics:
+    enabled: true                    # تفعيل الـ metrics
+    serviceMonitor:
+      enabled: true                  # تفعيل ServiceMonitor (يحتاج Prometheus CRDs)
+  config:
+    use-forwarded-headers: "true"    # استخدام headers المحولة
+    compute-full-forwarded-for: "true"
+    use-proxy-protocol: "false"
+```
+
+---
+
+### الخطوة 4: تثبيت nginx-ingress
+
+```powershell
+helm install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f infrastructure/nginx-ingress/values-local.yaml
+```
+
+---
+
+### الخطوة 5: انتظار جاهزية nginx-ingress
+
+```powershell
+kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
+```
+
+---
+
+### الخطوة 6: التحقق من التثبيت
+
+```powershell
+# عرض pods في namespace ingress-nginx
+kubectl get pods -n ingress-nginx
+
+# عرض services
+kubectl get svc -n ingress-nginx
+```
+
+**النتيجة المتوقعة:**
+```
+NAME                                        READY   STATUS    RESTARTS   AGE
+ingress-nginx-controller-xxxxxxxxxx-xxxxx   1/1     Running   0          2m
+```
+
+---
+
+### ملخص الأوامر بالترتيب الصحيح
+
+```powershell
+# 1. إضافة Helm repos
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+
+# 2. تثبيت Prometheus Stack أولاً (للـ CRDs)
+helm install prometheus prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
+
+# 3. تثبيت nginx-ingress
+helm install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace -f infrastructure/nginx-ingress/values-local.yaml
+
+# 4. التحقق
+kubectl get pods -n ingress-nginx
+kubectl get pods -n monitoring
+```

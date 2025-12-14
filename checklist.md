@@ -155,7 +155,7 @@ controller:
   helm install ingress-nginx ingress-nginx/ingress-nginx \
     -n ingress-nginx --create-namespace \
     -f infrastructure/nginx-ingress/values-local.yaml
-
+====================================done==================================
 □ Wait for nginx-ingress to be ready:
   kubectl wait --namespace ingress-nginx \
     --for=condition=ready pod \
