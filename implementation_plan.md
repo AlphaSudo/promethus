@@ -528,6 +528,18 @@ Day 6-7: Install Linkerd (Local)
 
 #### Week 2: Database Setup (Local)
 
+> [!IMPORTANT]
+> **Docker Desktop RAM Requirements**: Default Docker Desktop allocates only 3.7GB RAM.
+> This is NOT enough to run PostgreSQL + Redis + Keycloak + Linkerd together!
+> 
+> **Recommended**: Increase Docker Desktop RAM to **8GB minimum**:
+> - Docker Desktop → Settings → Resources → Memory → Set to 8GB+
+> - Apply & Restart
+
+> [!WARNING]
+> **Keycloak OOMKilled Issue**: With limited RAM (<6GB), Keycloak will be killed by OOM.
+> Solution: Either increase RAM or scale Keycloak to 0 replicas until you have more RAM.
+
 ```
 Day 1-3: PostgreSQL on k3d
 ───────────────────────────────────────────────
@@ -561,17 +573,20 @@ stringData:
 ```
 
 ```yaml
-# k8s/overlays/local/patches/postgres-resources.yaml
+# k8s/base/postgres/statefulset.yaml
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: postgres
   namespace: prometheus
 spec:
+  serviceName: postgres-headless
+  replicas: 1
   template:
     spec:
       containers:
       - name: postgres
+        image: postgres:16-alpine
         resources:
           requests:
             memory: "256Mi"
@@ -587,11 +602,14 @@ spec:
 
 □ Verify PostgreSQL:
   kubectl get pods -n prometheus
-  kubectl logs -n prometheus postgres-0
+  # Wait for 2/2 (postgres + linkerd-proxy)
+  
+  kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=postgres --timeout=180s
+  kubectl logs -n prometheus postgres-0 -c postgres --tail=10
 
 □ Test connection:
-  kubectl port-forward -n prometheus svc/postgres 5432:5432
-  # Use pgAdmin or psql to connect to localhost:5432
+  kubectl port-forward -n prometheus svc/postgres 15432:5432
+  # Connect to localhost:15432 with pgAdmin or psql
 
 Day 4-5: Redis on k3d
 ───────────────────────────────────────────────
@@ -600,50 +618,103 @@ Day 4-5: Redis on k3d
 
 □ Verify Redis:
   kubectl get pods -n prometheus
-  kubectl exec -it -n prometheus redis-0 -- redis-cli ping
+  kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=redis --timeout=180s
+  kubectl exec -it -n prometheus redis-0 -c redis -- redis-cli ping
   # Should return: PONG
 
 Day 6-7: Keycloak on k3d
 ───────────────────────────────────────────────
+
+> [!CAUTION]
+> Keycloak requires significant memory. If Docker Desktop has <6GB RAM:
+> - Keycloak will crash with Exit Code 137 (OOMKilled)
+> - Either increase RAM or skip Keycloak for now
+> - You can scale Keycloak to 0: kubectl scale deployment keycloak -n prometheus --replicas=0
+
 □ Create Keycloak local config:
 ```
 
 ```yaml
-# k8s/overlays/local/patches/keycloak-resources.yaml
+# k8s/base/keycloak/deployment.yaml
+# NOTE: Optimized for LIMITED Docker Desktop memory (3-4GB)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: keycloak
   namespace: prometheus
 spec:
+  replicas: 1  # Set to 0 if low on RAM
   template:
     spec:
       containers:
       - name: keycloak
+        image: quay.io/keycloak/keycloak:23.0
+        args:
+        - start-dev
+        - --http-enabled=true
+        - --hostname-strict=false
+        - --cache=local
         env:
-        - name: KC_HOSTNAME
-          value: "localhost"
-        - name: KC_HTTP_ENABLED
-          value: "true"  # Allow HTTP for local
-        - name: JAVA_OPTS
-          value: "-Xms256m -Xmx512m"
+        - name: KC_DB
+          value: postgres
+        - name: KC_DB_URL
+          value: jdbc:postgresql://postgres:5432/prometheus
+        - name: JAVA_OPTS_APPEND
+          value: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=128m"
         resources:
           requests:
             memory: "256Mi"
             cpu: "100m"
           limits:
-            memory: "768Mi"
+            memory: "512Mi"
             cpu: "500m"
+        startupProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 30
 ```
 
 ```
 □ Apply Keycloak:
   kubectl apply -k k8s/overlays/local/
 
-□ Access Keycloak:
+□ Scale Keycloak based on available RAM:
+  # If Docker Desktop RAM < 6GB:
+  kubectl scale deployment keycloak -n prometheus --replicas=0
+  
+  # If Docker Desktop RAM >= 8GB:
+  kubectl scale deployment keycloak -n prometheus --replicas=1
+  kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=keycloak --timeout=600s
+
+□ Access Keycloak (when running):
   kubectl port-forward -n prometheus svc/keycloak 8081:8080
   # Open http://localhost:8081
-  # Login: admin / admin (change in local secret)
+  # Login: admin / admin123 (defined in keycloak-secret.yaml)
+
+□ Check Week 2 status:
+  kubectl get pods -n prometheus
+  # Expected with 8GB+ RAM:
+  # NAME                        READY   STATUS    AGE
+  # postgres-0                  2/2     Running   Xm
+  # redis-0                     2/2     Running   Xm
+  # keycloak-xxxxxx-xxxxx       2/2     Running   Xm
+
+RAM Requirements Summary:
+───────────────────────────────────────────────
+  Component         | RAM Usage
+  ------------------|------------------
+  k3s server        | ~1.5-2GB
+  PostgreSQL        | ~256MB-1GB
+  Redis             | ~128-256MB
+  Linkerd           | ~400MB
+  nginx-ingress     | ~128MB
+  Keycloak          | ~512MB-1GB
+  ------------------|------------------
+  TOTAL (all)       | ~4-5GB minimum
+  RECOMMENDED       | 8GB Docker RAM
 ```
 
 #### Week 3: Tilt Setup for Hot-Reload Development
