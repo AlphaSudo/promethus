@@ -504,3 +504,337 @@ k3d-prometheus-local (cluster)
     └── linkerd-proxy-injector
 ```
 
+---
+
+# Week 2: Database Setup (Local) 🗄️
+
+## ملخص Week 2
+
+| Day | Task | Status |
+|-----|------|--------|
+| Day 1-3 | PostgreSQL on k3d | ✅ |
+| Day 4-5 | Redis on k3d | ✅ |
+| Day 6-7 | Keycloak on k3d | ⚠️ (يحتاج RAM أكثر) |
+
+---
+
+## ⚠️ تحذير هام: Docker Desktop RAM
+
+**المشكلة:** Docker Desktop الافتراضي يستخدم 3.7GB RAM فقط.
+
+**النتيجة:**
+- PostgreSQL + Redis = ✅ يعملان بدون مشاكل
+- Keycloak = ❌ يتوقف (OOMKilled) لعدم كفاية الذاكرة
+
+**الحل:** زيادة RAM في Docker Desktop:
+1. افتح Docker Desktop → Settings → Resources
+2. ارفع Memory إلى 8GB أو أكثر
+3. Apply & Restart
+4. شغل Keycloak: `kubectl scale deployment keycloak -n prometheus --replicas=1`
+
+---
+
+## Day 1-3: PostgreSQL on k3d
+
+### الخطوة 1: إنشاء prometheus namespace مع Linkerd
+
+```powershell
+kubectl create namespace prometheus
+kubectl annotate namespace prometheus linkerd.io/inject=enabled
+```
+
+**ما يحدث:**
+- إنشاء namespace خاص بالتطبيق
+- تفعيل حقن Linkerd sidecar لكل pod في هذا الـ namespace
+
+---
+
+### الخطوة 2: إنشاء Secret للـ PostgreSQL
+
+```yaml
+# k8s/overlays/local/postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-credentials
+  namespace: prometheus
+type: Opaque
+stringData:
+  username: prometheus
+  password: local-dev-password-123
+  postgres-password: postgres-admin-123
+  jdbc-url: jdbc:postgresql://postgres:5432/prometheus
+```
+
+> ⚠️ **Local Only!** لا تستخدم هذه الكلمات السرية في Production!
+
+---
+
+### الخطوة 3: إنشاء PostgreSQL StatefulSet
+
+```yaml
+# k8s/base/postgres/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: prometheus
+spec:
+  serviceName: postgres-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        ports:
+        - containerPort: 5432
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        volumeMounts:
+        - name: postgres-data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: postgres-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 5Gi
+```
+
+---
+
+### الخطوة 4: تطبيق PostgreSQL
+
+```powershell
+kubectl apply -k k8s/overlays/local/
+```
+
+### الخطوة 5: التحقق
+
+```powershell
+# انتظر حتى يكون جاهزاً
+kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=postgres --timeout=180s
+
+# عرض pods
+kubectl get pods -n prometheus
+
+# عرض logs
+kubectl logs -n prometheus postgres-0 -c postgres --tail=10
+```
+
+**النتيجة المتوقعة:**
+```
+NAME         READY   STATUS    RESTARTS   AGE
+postgres-0   2/2     Running   0          2m
+```
+
+> 📝 **2/2** يعني: postgres container + linkerd-proxy sidecar
+
+---
+
+## Day 4-5: Redis on k3d
+
+### Redis StatefulSet
+
+```yaml
+# k8s/base/redis/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: prometheus
+spec:
+  serviceName: redis-headless
+  replicas: 1
+  template:
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        command:
+        - redis-server
+        - --appendonly
+        - "yes"
+        - --maxmemory
+        - "256mb"
+        - --maxmemory-policy
+        - "allkeys-lru"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+```
+
+**ملاحظات:**
+- `--appendonly yes`: تفعيل AOF persistence
+- `--maxmemory 256mb`: حد أقصى للذاكرة
+- `--maxmemory-policy allkeys-lru`: حذف المفاتيح الأقل استخداماً
+
+---
+
+### التحقق من Redis
+
+```powershell
+# انتظر حتى يكون جاهزاً
+kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=redis --timeout=180s
+
+# اختبار Redis
+kubectl exec -it -n prometheus redis-0 -c redis -- redis-cli ping
+# المتوقع: PONG
+```
+
+---
+
+## Day 6-7: Keycloak on k3d
+
+### Keycloak Deployment (يحتاج RAM أكثر)
+
+```yaml
+# k8s/base/keycloak/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: prometheus
+spec:
+  replicas: 1  # مُعد على 0 حالياً بسبب نقص RAM
+  template:
+    spec:
+      containers:
+      - name: keycloak
+        image: quay.io/keycloak/keycloak:23.0
+        args:
+        - start-dev
+        - --http-enabled=true
+        - --hostname-strict=false
+        - --cache=local
+        env:
+        - name: KC_DB
+          value: postgres
+        - name: KC_DB_URL
+          value: jdbc:postgresql://postgres:5432/prometheus
+        - name: JAVA_OPTS_APPEND
+          value: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=128m"
+        resources:
+          requests:
+            memory: "256Mi"
+          limits:
+            memory: "512Mi"
+```
+
+---
+
+### تشغيل Keycloak (بعد زيادة RAM)
+
+```powershell
+# بعد رفع Docker Desktop RAM إلى 8GB:
+kubectl scale deployment keycloak -n prometheus --replicas=1
+
+# انتظر حتى يكون جاهزاً (قد يستغرق 3-5 دقائق)
+kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=keycloak --timeout=600s
+
+# الوصول إلى Keycloak
+kubectl port-forward -n prometheus svc/keycloak 8081:8080
+# افتح http://localhost:8081 (user: admin, password: admin123)
+```
+
+---
+
+## هيكل الملفات المُنشأة
+
+```
+k8s/
+├── base/
+│   ├── postgres/
+│   │   ├── kustomization.yaml   # تجميع موارد PostgreSQL
+│   │   ├── service.yaml         # Services (headless + ClusterIP)
+│   │   └── statefulset.yaml     # StatefulSet مع PVC
+│   ├── redis/
+│   │   ├── kustomization.yaml
+│   │   ├── service.yaml
+│   │   └── statefulset.yaml
+│   └── keycloak/
+│       ├── kustomization.yaml
+│       ├── service.yaml
+│       └── deployment.yaml
+└── overlays/
+    └── local/
+        ├── kustomization.yaml    # يربط الكل
+        ├── postgres-secret.yaml  # بيانات اعتماد PostgreSQL
+        └── keycloak-secret.yaml  # بيانات اعتماد Keycloak
+```
+
+---
+
+## ملخص الأوامر Week 2
+
+```powershell
+# 1. إنشاء namespace
+kubectl create namespace prometheus
+kubectl annotate namespace prometheus linkerd.io/inject=enabled
+
+# 2. تطبيق كل الموارد
+kubectl apply -k k8s/overlays/local/
+
+# 3. التحقق من PostgreSQL
+kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=postgres --timeout=180s
+kubectl logs -n prometheus postgres-0 -c postgres --tail=10
+
+# 4. التحقق من Redis
+kubectl wait --namespace prometheus --for=condition=ready pod --selector=app=redis --timeout=180s
+kubectl exec -it -n prometheus redis-0 -c redis -- redis-cli ping
+
+# 5. عرض كل pods
+kubectl get pods -n prometheus
+```
+
+---
+
+## ✅ Week 2 Complete!
+
+### المكونات الحالية:
+```
+k3d-prometheus-local (cluster)
+├── kube-system (namespace)
+│   └── coredns, metrics-server, local-path-provisioner
+├── ingress-nginx (namespace)
+│   └── ingress-nginx-controller (LoadBalancer: 80, 443)
+├── linkerd (namespace)
+│   ├── linkerd-identity
+│   ├── linkerd-destination
+│   └── linkerd-proxy-injector
+└── prometheus (namespace)  ← NEW!
+    ├── postgres-0 (2/2 Running) - with Linkerd sidecar
+    ├── redis-0 (2/2 Running) - with Linkerd sidecar
+    └── keycloak-xxx (scaled to 0 - needs more RAM)
+```
+
+### متطلبات RAM:
+
+| Component | RAM Usage |
+|-----------|-----------|
+| k3s server | ~1.5-2GB |
+| PostgreSQL | ~256MB-1GB |
+| Redis | ~128-256MB |
+| Linkerd | ~400MB |
+| nginx-ingress | ~128MB |
+| **Keycloak** | **~512MB-1GB** |
+| **Total (with Keycloak)** | **~4-5GB minimum** |
+
+> 💡 **Tip:** أوصي بتخصيص 8GB على الأقل لـ Docker Desktop لتشغيل كل المكونات بشكل مريح.
+
+
