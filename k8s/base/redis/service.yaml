@@ -1,0 +1,33 @@
+# k8s/base/redis/service.yaml
+# Redis Services (headless for StatefulSet + ClusterIP for app access)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  namespace: prometheus
+  labels:
+    app: redis
+spec:
+  clusterIP: None
+  ports:
+  - port: 6379
+    name: redis
+  selector:
+    app: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: prometheus
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  ports:
+  - port: 6379
+    targetPort: 6379
+    name: redis
+  selector:
+    app: redis

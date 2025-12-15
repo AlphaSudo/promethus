@@ -1,0 +1,33 @@
+# k8s/base/postgres/service.yaml
+# PostgreSQL Services (headless for StatefulSet + ClusterIP for app access)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  namespace: prometheus
+  labels:
+    app: postgres
+spec:
+  clusterIP: None
+  ports:
+  - port: 5432
+    name: postgres
+  selector:
+    app: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: prometheus
+  labels:
+    app: postgres
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5432
+    targetPort: 5432
+    name: postgres
+  selector:
+    app: postgres
