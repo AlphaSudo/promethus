@@ -1,0 +1,37 @@
+# .github/dependabot.yml
+# Dependabot configuration for automated dependency updates
+
+version: 2
+updates:
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+
+  # Docker images
+  - package-ecosystem: "docker"
+    directory: "/services"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "docker"
+
+  # Gradle dependencies (when services are created)
+  # - package-ecosystem: "gradle"
+  #   directory: "/services/account-service"
+  #   schedule:
+  #     interval: "weekly"
+  #   labels:
+  #     - "dependencies"
+  #     - "java"
+  #   commit-message:
+  #     prefix: "deps"

@@ -1,0 +1,70 @@
+# .github/workflows/pr-check.yml
+# Prometheus Banking Platform - Pull Request Checks
+# Runs lightweight checks on PRs before merging
+
+name: PR Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  lint:
+    name: Lint & Format Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Check YAML files
+      uses: ibiqlik/action-yamllint@v3
+      with:
+        file_or_dir: k8s/
+        config_file: .yamllint.yml
+      continue-on-error: true
+    
+    - name: Check Kubernetes manifests
+      run: |
+        # Install kubectl
+        curl -LO "https://dl.k8s.io/release/v1.29.0/bin/linux/amd64/kubectl"
+        chmod +x kubectl
+        sudo mv kubectl /usr/local/bin/
+        
+        # Validate manifests
+        kubectl kustomize k8s/overlays/local/ > /dev/null
+        echo "✅ Kubernetes manifests are valid"
+
+  conventional-commits:
+    name: Conventional Commits Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Check commit messages
+      uses: wagoid/commitlint-github-action@v5
+      continue-on-error: true
+
+  size-check:
+    name: PR Size Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Check PR size
+      uses: codelytv/pr-size-labeler@v1
+      with:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        xs_label: 'size/XS'
+        xs_max_size: 10
+        s_label: 'size/S'
+        s_max_size: 100
+        m_label: 'size/M'
+        m_max_size: 500
+        l_label: 'size/L'
+        l_max_size: 1000
+        xl_label: 'size/XL'
+        fail_if_xl: false
