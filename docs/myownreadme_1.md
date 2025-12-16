@@ -933,3 +933,95 @@ promethus/
 ### الخطوات القادمة:
 - إنشاء خدمات Spring Boot (account-service, transaction-service, api-gateway)
 - تفعيل live_update للـ hot-reload
+
+---
+
+# Week 4: CI/CD Pipeline (GitHub Actions) 🚀
+
+## ملخص Week 4
+
+| Day | Task | Status |
+|-----|------|--------|
+| Day 1-3 | Create CI Pipeline | ✅ |
+| Day 4-5 | Create CD Pipeline | ✅ |
+| Day 6-7 | Add PR checks & Dependabot | ✅ |
+
+---
+
+## الملفات المُنشأة
+
+```
+.github/
+├── workflows/
+│   ├── ci.yml          # Build, test, security scan, push to GHCR
+│   ├── cd.yml          # Deploy to VPS after CI success
+│   └── pr-check.yml    # Lint, conventional commits, PR size
+└── dependabot.yml      # Automated dependency updates
+.yamllint.yml           # YAML linting config
+```
+
+---
+
+## CI Pipeline (ci.yml)
+
+| Job | Description |
+|-----|-------------|
+| **build** | Build & test Java 21 services |
+| **security-scan** | Trivy vulnerability scanner |
+| **kubescape-scan** | Kubernetes manifest security (NSA framework) |
+| **push-image** | Build & push to GHCR (main branch only) |
+
+```yaml
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+```
+
+---
+
+## CD Pipeline (cd.yml)
+
+يعمل تلقائياً بعد نجاح CI على main branch:
+1. يستخدم kubeconfig من secrets
+2. ينشر الموارد باستخدام kustomize
+3. يحدث صورة Docker في deployment
+
+```yaml
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+```
+
+---
+
+## GitHub Secrets المطلوبة
+
+| Secret | Description |
+|--------|-------------|
+| `KUBECONFIG` | Base64 encoded kubeconfig for VPS cluster |
+| `GITHUB_TOKEN` | Auto-provided by GitHub for GHCR access |
+
+---
+
+## ✅ Week 4 Complete!
+
+### Project Structure:
+```
+promethus/
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml
+│   │   ├── cd.yml
+│   │   └── pr-check.yml
+│   └── dependabot.yml
+├── .yamllint.yml
+├── Tiltfile
+├── k8s/
+├── services/
+└── infrastructure/
+```
+

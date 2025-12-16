@@ -917,9 +917,22 @@ echo "Then: tilt up"
 
 #### Week 4: CI/CD Pipeline (GitHub Actions)
 
+> [!TIP]
+> **Created Files**:
+> - `.github/workflows/ci.yml` - Build, test, Trivy, Kubescape, GHCR push
+> - `.github/workflows/cd.yml` - Deploy to VPS after CI success
+> - `.github/workflows/pr-check.yml` - Lint, conventional commits, PR size
+> - `.github/dependabot.yml` - Automated dependency updates
+> - `.yamllint.yml` - YAML linting configuration
+
 ```
 Day 1-3: Create CI Pipeline
 ───────────────────────────────────────────────
+☑ Created ci.yml with:
+  - Build & test job (Java 21, Gradle)
+  - Trivy vulnerability scanner
+  - Kubescape Kubernetes security scan
+  - Docker build & push to GHCR (main only)
 ```
 
 ```yaml
