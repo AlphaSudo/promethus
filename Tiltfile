@@ -1,0 +1,99 @@
+# Tiltfile (root of project)
+# Prometheus Banking Platform - Local Development with Hot-Reload
+# 
+# Usage:
+#   tilt up       - Start development environment
+#   tilt down     - Stop all resources
+#   tilt up --stream - Start with console logs
+
+# ═══════════════════════════════════════════════════════════════════════════
+# CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Use local k3d registry
+default_registry('localhost:5111')
+
+# Allow k8s context (k3d cluster)
+allow_k8s_contexts('k3d-prometheus-local')
+
+# ═══════════════════════════════════════════════════════════════════════════
+# INFRASTRUCTURE (Week 2 - already deployed)
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Apply all k8s resources from local overlay
+k8s_yaml(kustomize('k8s/overlays/local'))
+
+# PostgreSQL - Database
+k8s_resource(
+    'postgres',
+    labels=['infrastructure'],
+    port_forwards=['15432:5432'],
+    resource_deps=[]
+)
+
+# Redis - Cache/Sessions
+k8s_resource(
+    'redis',
+    labels=['infrastructure'],
+    port_forwards=['6379:6379'],
+    resource_deps=[]
+)
+
+# Keycloak - Identity (scaled to 0 by default due to RAM)
+k8s_resource(
+    'keycloak',
+    labels=['infrastructure'],
+    port_forwards=['8081:8080'],
+    resource_deps=['postgres']
+)
+
+# ═══════════════════════════════════════════════════════════════════════════
+# DEVELOPMENT URLS
+# ═══════════════════════════════════════════════════════════════════════════
+
+local_resource(
+    'dev-urls',
+    cmd='''
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║           PROMETHEUS LOCAL DEVELOPMENT URLS                  ║"
+echo "╠══════════════════════════════════════════════════════════════╣"
+echo "║  Tilt UI:     http://localhost:10350                         ║"
+echo "║  PostgreSQL:  localhost:15432 (user: prometheus)             ║"
+echo "║  Redis:       localhost:6379                                 ║"
+echo "║  Keycloak:    http://localhost:8081 (admin/admin123)         ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+''',
+    labels=['links'],
+    auto_init=True
+)
+
+# ═══════════════════════════════════════════════════════════════════════════
+# WATCH FOR CHANGES
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Automatically reload when k8s manifests change
+watch_file('k8s/')
+
+# ═══════════════════════════════════════════════════════════════════════════
+# APPLICATION SERVICES (uncomment when services are created)
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Example: Account Service (Java 21 + Spring Boot)
+# 
+# docker_build(
+#     'prometheus/account-service',
+#     context='./services/account-service',
+#     dockerfile='./services/account-service/Dockerfile.dev',
+#     live_update=[
+#         sync('./services/account-service/src', '/app/src'),
+#         run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
+#     ],
+#     ignore=['build/', '.gradle/', '*.class']
+# )
+# 
+# k8s_resource(
+#     'account-service',
+#     port_forwards=['8082:8080'],
+#     labels=['app'],
+#     resource_deps=['postgres', 'redis']
+# )
