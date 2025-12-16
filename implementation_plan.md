@@ -719,17 +719,31 @@ RAM Requirements Summary:
 
 #### Week 3: Tilt Setup for Hot-Reload Development
 
+> [!IMPORTANT]
+> **Tilt Port Already In Use**: If you see `bind: Only one usage of each socket address`:
+> ```powershell
+> taskkill /F /IM tilt.exe
+> ```
+> Then try `tilt up` again.
+
+> [!TIP]
+> **Created Files**:
+> - `Tiltfile` - Main Tilt configuration
+> - `services/Dockerfile.dev.template` - Template for Spring Boot development
+
 ```
 Day 1-3: Configure Tilt
 ───────────────────────────────────────────────
-□ Create root Tiltfile:
+☑ Create root Tiltfile:
 ```
 
 ```python
 # Tiltfile (root of project)
+# Actual configuration created
 
 # Use local k3d registry
 default_registry('localhost:5111')
+allow_k8s_contexts('k3d-prometheus-local')
 
 # ═══════════════════════════════════════════════════════════════════════════
 # INFRASTRUCTURE (deploy once, don't watch)
@@ -737,101 +751,100 @@ default_registry('localhost:5111')
 
 k8s_yaml(kustomize('k8s/overlays/local'))
 
-# Mark infrastructure as non-watched
-k8s_resource('postgres', labels=['infrastructure'])
-k8s_resource('redis', labels=['infrastructure'])
-k8s_resource('keycloak', labels=['infrastructure'])
+# Configure resources with port forwards
+k8s_resource('postgres', labels=['infrastructure'], port_forwards=['15432:5432'])
+k8s_resource('redis', labels=['infrastructure'], port_forwards=['6379:6379'])
+k8s_resource('keycloak', labels=['infrastructure'], port_forwards=['8081:8080'])
 
-# ═══════════════════════════════════════════════════════════════════════════
-# APPLICATION (watch and hot-reload)
-# ═══════════════════════════════════════════════════════════════════════════
-
-# Build the app image
-docker_build(
-    'prometheus-app',
-    context='./app',
-    dockerfile='./app/Dockerfile.dev',
-    live_update=[
-        # Sync source files
-        sync('./app/src', '/app/src'),
-        sync('./app/build.gradle.kts', '/app/build.gradle.kts'),
-        # Trigger rebuild
-        run('cd /app && ./gradlew classes -x test', trigger=['./app/src']),
-    ]
-)
-
-k8s_resource(
-    'prometheus-app',
-    port_forwards=['8080:8080'],  # App
-    labels=['app'],
-    resource_deps=['postgres', 'redis', 'keycloak']
-)
-
-# ═══════════════════════════════════════════════════════════════════════════
-# LOCAL URLS
-# ═══════════════════════════════════════════════════════════════════════════
-
+# Development URLs helper
 local_resource(
-    'open-app',
-    cmd='echo "App: http://localhost:8080"',
-    labels=['links']
+    'dev-urls',
+    cmd='echo "PostgreSQL: localhost:15432 | Redis: localhost:6379 | Keycloak: localhost:8081"',
+    labels=['links'],
+    auto_init=True
 )
 
-local_resource(
-    'open-keycloak',
-    cmd='echo "Keycloak: http://localhost:8081"',
-    labels=['links']
-)
+# Watch for k8s manifest changes
+watch_file('k8s/')
+
+# ═══════════════════════════════════════════════════════════════════════════
+# APPLICATION SERVICES (uncomment when services are created)
+# ═══════════════════════════════════════════════════════════════════════════
+
+# docker_build(
+#     'prometheus/account-service',
+#     context='./services/account-service',
+#     dockerfile='./services/account-service/Dockerfile.dev',
+#     live_update=[
+#         sync('./services/account-service/src', '/app/src'),
+#         run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
+#     ],
+#     ignore=['build/', '.gradle/', '*.class']
+# )
 ```
 
 ```
-□ Create dev Dockerfile:
+☑ Create dev Dockerfile template:
 ```
 
 ```dockerfile
-# app/Dockerfile.dev
-FROM eclipse-temurin:21-jdk
+# services/Dockerfile.dev.template
+FROM eclipse-temurin:21-jdk-alpine
 
 WORKDIR /app
 
-# Install Gradle
+# Install required tools
+RUN apk add --no-cache bash curl
+
+# Copy Gradle wrapper and build files first (for caching)
 COPY gradle gradle
 COPY gradlew .
 COPY build.gradle.kts .
 COPY settings.gradle.kts .
 
-# Download dependencies (cached layer)
-RUN ./gradlew dependencies --no-daemon
+# Make gradlew executable
+RUN chmod +x gradlew
 
-# Copy source
+# Download dependencies (cached layer)
+RUN ./gradlew dependencies --no-daemon || true
+
+# Copy source code
 COPY src src
 
-# Enable Spring Boot DevTools hot-reload
+# Enable Spring Boot DevTools for hot-reload
 ENV SPRING_DEVTOOLS_RESTART_ENABLED=true
 ENV SPRING_DEVTOOLS_LIVERELOAD_ENABLED=true
 
-# Enable Java 21 Virtual Threads (Project Loom)
-ENV JAVA_OPTS="--enable-preview"
+# Java 21 Virtual Threads + ZGC
+ENV JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -Xms256m -Xmx512m"
+ENV SPRING_PROFILES_ACTIVE=local
 
-# Run with Gradle bootRun for hot-reload (Java 21 Virtual Threads enabled)
-CMD ["./gradlew", "bootRun", "--no-daemon", "-Dspring.threads.virtual.enabled=true"]
+EXPOSE 8080
+
+# Run with Gradle bootRun for hot-reload
+CMD ["./gradlew", "bootRun", "--no-daemon", "-Dspring.devtools.restart.enabled=true"]
 ```
 
 ```
 Day 4-5: Run Tilt
 ───────────────────────────────────────────────
-□ Start Tilt:
-  cd prometheus
+☑ Start Tilt:
+  cd "c:\Java Developer\promethus"
   tilt up
 
-□ Open Tilt UI:
-  # Tilt automatically opens http://localhost:10350
+☑ Open Tilt UI:
+  # Automatically available at http://localhost:10350
 
-□ Verify hot-reload:
+☑ Port Forwards (auto-configured):
+  PostgreSQL:  localhost:15432
+  Redis:       localhost:6379
+  Keycloak:    localhost:8081
+
+□ Verify hot-reload (requires app services):
+  - Create Spring Boot service
   - Edit a Java file
-  - Watch Tilt detect change
-  - Watch app rebuild and redeploy
-  - Test immediately at http://localhost:8080
+  - Watch Tilt detect change and rebuild
+
 
 Day 6-7: DevContainers Setup (Optional but recommended)
 ───────────────────────────────────────────────
