@@ -837,4 +837,99 @@ k3d-prometheus-local (cluster)
 
 > 💡 **Tip:** أوصي بتخصيص 8GB على الأقل لـ Docker Desktop لتشغيل كل المكونات بشكل مريح.
 
+---
 
+# Week 3: Tilt Setup for Hot-Reload Development ⚡
+
+## ملخص Week 3
+
+| Day | Task | Status |
+|-----|------|--------|
+| Day 1-3 | Configure Tilt | ✅ |
+| Day 4-5 | Run and Test Tilt | ✅ |
+| Day 6-7 | DevContainers (Optional) | ⏳ |
+
+---
+
+## ما هو Tilt؟
+
+Tilt أداة لتطوير Kubernetes المحلي مع hot-reload. يراقب ملفاتك ويعيد بناء ونشر التطبيقات تلقائياً.
+
+---
+
+## الملفات المُنشأة
+
+```
+promethus/
+├── Tiltfile                              # تكوين Tilt الرئيسي
+└── services/
+    └── Dockerfile.dev.template           # قالب Docker للتطوير
+```
+
+---
+
+## استخدام Tilt
+
+### بدء بيئة التطوير
+
+```powershell
+cd "c:\Java Developer\promethus"
+tilt up
+```
+
+**بعدها:**
+- افتح Tilt UI: http://localhost:10350
+- Tilt سيدير pods البنية التحتية تلقائياً
+
+### إيقاف Tilt
+
+```powershell
+tilt down
+```
+
+---
+
+## Port Forwards المُعدة
+
+| Service | Local Port | Description |
+|---------|------------|-------------|
+| PostgreSQL | `localhost:15432` | Database (user: prometheus) |
+| Redis | `localhost:6379` | Cache |
+| Keycloak | `localhost:8081` | Identity (admin/admin123) |
+| Tilt UI | `localhost:10350` | Dashboard |
+
+---
+
+## محتوى Tiltfile
+
+```python
+# Use local k3d registry
+default_registry('localhost:5111')
+allow_k8s_contexts('k3d-prometheus-local')
+
+# Apply infrastructure
+k8s_yaml(kustomize('k8s/overlays/local'))
+
+# Configure resources with port forwards
+k8s_resource('postgres', port_forwards=['15432:5432'])
+k8s_resource('redis', port_forwards=['6379:6379'])
+k8s_resource('keycloak', port_forwards=['8081:8080'])
+```
+
+---
+
+## ✅ Week 3 Complete!
+
+### المكونات الحالية:
+```
+promethus/
+├── Tiltfile                          # Tilt management
+├── k8s/                              # Kubernetes manifests
+├── services/                         # App services (future)
+│   └── Dockerfile.dev.template       # Dev container template
+└── infrastructure/                   # k3d, nginx configs
+```
+
+### الخطوات القادمة:
+- إنشاء خدمات Spring Boot (account-service, transaction-service, api-gateway)
+- تفعيل live_update للـ hot-reload
