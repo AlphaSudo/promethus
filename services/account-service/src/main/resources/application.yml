@@ -1,0 +1,115 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# ACCOUNT SERVICE CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+spring:
+  application:
+    name: account-service
+  
+  # ─────────────────────────────────────────────────────────────────────────
+  # JAVA 21 VIRTUAL THREADS (Project Loom)
+  # ─────────────────────────────────────────────────────────────────────────
+  threads:
+    virtual:
+      enabled: true
+  
+  # ─────────────────────────────────────────────────────────────────────────
+  # DATABASE (PostgreSQL)
+  # ─────────────────────────────────────────────────────────────────────────
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:15432}/${DB_NAME:prometheus}
+    username: ${DB_USER:prometheus}
+    password: ${DB_PASSWORD:local-dev-password-123}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+  
+  # ─────────────────────────────────────────────────────────────────────────
+  # FLYWAY (Database Migrations)
+  # ─────────────────────────────────────────────────────────────────────────
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  
+  # ─────────────────────────────────────────────────────────────────────────
+  # REDIS (Caching)
+  # ─────────────────────────────────────────────────────────────────────────
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+  
+  # ─────────────────────────────────────────────────────────────────────────
+  # SECURITY (Keycloak OAuth2)
+  # ─────────────────────────────────────────────────────────────────────────
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/prometheus}
+
+# ═══════════════════════════════════════════════════════════════════════════
+# SERVER CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 200
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ACTUATOR (Health & Metrics)
+# ═══════════════════════════════════════════════════════════════════════════
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+# ═══════════════════════════════════════════════════════════════════════════
+# OPENAPI DOCUMENTATION
+# ═══════════════════════════════════════════════════════════════════════════
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+
+# ═══════════════════════════════════════════════════════════════════════════
+# LOGGING
+# ═══════════════════════════════════════════════════════════════════════════
+
+logging:
+  level:
+    root: INFO
+    com.prometheus: DEBUG
+    org.springframework.security: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

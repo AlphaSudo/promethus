@@ -1,0 +1,38 @@
+# Dockerfile.dev - Development image for Account Service
+# Optimized for hot-reload with Tilt
+
+FROM eclipse-temurin:21-jdk-alpine
+
+WORKDIR /app
+
+# Install required tools
+RUN apk add --no-cache bash curl
+
+# Copy Gradle wrapper and build files first (for caching)
+COPY gradle gradle
+COPY gradlew .
+COPY build.gradle.kts .
+COPY settings.gradle.kts .
+
+# Make gradlew executable
+RUN chmod +x gradlew
+
+# Download dependencies (cached layer)
+RUN ./gradlew dependencies --no-daemon || true
+
+# Copy source code
+COPY src src
+
+# Enable Spring Boot DevTools for hot-reload
+ENV SPRING_DEVTOOLS_RESTART_ENABLED=true
+ENV SPRING_DEVTOOLS_LIVERELOAD_ENABLED=true
+
+# Java 21 Virtual Threads + ZGC
+ENV JAVA_OPTS="-XX:+UseZGC -XX:+ZGenerational -Xms256m -Xmx512m"
+ENV SPRING_PROFILES_ACTIVE=local
+
+# Expose application port
+EXPOSE 8080
+
+# Run with Gradle bootRun for hot-reload
+CMD ["./gradlew", "bootRun", "--no-daemon", "-Dspring.devtools.restart.enabled=true"]
