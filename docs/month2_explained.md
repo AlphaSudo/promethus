@@ -694,3 +694,488 @@ public record AccountId(UUID value) {
 - **Event Sourcing** (Martin Fowler) - https://martinfowler.com/eaaDev/EventSourcing.html
 - **Java Records** - https://docs.oracle.com/en/java/javase/21/language/records.html
 - **Sealed Classes** - https://docs.oracle.com/en/java/javase/21/language/sealed-classes-and-interfaces.html
+
+---
+
+# Week 3-4: Infrastructure & Application Layer 🏗️
+
+Now that we have the domain model (Week 1-2), let's add the layers that connect it to the outside world.
+
+---
+
+## 8. Event Store Repository: Saving Events to PostgreSQL
+
+### What is the Event Store?
+
+The Event Store is where we persist domain events. Think of it as a **write-ahead log** for your business logic.
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│                        Event Store                             │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │ id │ aggregate_id │ event_type      │ event_data  │ ver  │  │
+│  ├────┼──────────────┼─────────────────┼─────────────┼──────┤  │
+│  │ 1  │ abc-123      │ AccountCreated  │ {owner:...} │  1   │  │
+│  │ 2  │ abc-123      │ MoneyDeposited  │ {amt:1000}  │  2   │  │
+│  │ 3  │ abc-123      │ MoneyWithdrawn  │ {amt:200}   │  3   │  │
+│  │ 4  │ xyz-789      │ AccountCreated  │ {owner:...} │  1   │  │
+│  └──────────────────────────────────────────────────────────┘  │
+│         ↑                                                      │
+│     Events are APPEND-ONLY (never updated/deleted)             │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### Interface vs Implementation (Hexagonal Architecture)
+
+```java
+// INTERFACE (Port) - defines WHAT we need
+public interface EventStoreRepository {
+    void save(Account account);
+    Account load(AccountId accountId);
+    boolean exists(AccountId accountId);
+}
+
+// IMPLEMENTATION (Adapter) - defines HOW we do it
+@Repository
+public class JdbcEventStoreRepository implements EventStoreRepository {
+    private final JdbcTemplate jdbc;
+    // ... actual PostgreSQL calls
+}
+```
+
+**Why separate interface from implementation?**
+
+| Benefit | Explanation |
+|---------|-------------|
+| **Testability** | Use mock in tests, real DB in production |
+| **Flexibility** | Could switch to EventStoreDB, MongoDB, etc. |
+| **Clean Dependencies** | Domain doesn't know about JDBC |
+
+### Optimistic Concurrency Control
+
+**Problem:** Two users try to withdraw $500 from an account with $500 balance simultaneously.
+
+```
+User A: Load account (version=3, balance=$500)
+User B: Load account (version=3, balance=$500)
+User A: Withdraw $500 → Save with version=4 ✅
+User B: Withdraw $500 → Try to save with version=4... 💥 CONFLICT!
+```
+
+**Solution:** Unique constraint on `(aggregate_id, version)`
+
+```sql
+-- This prevents two events with same version for same account
+CONSTRAINT uq_aggregate_version UNIQUE (aggregate_id, aggregate_type, version)
+```
+
+```java
+// In JdbcEventStoreRepository:
+try {
+    insertEvent(event, currentVersion);
+} catch (DuplicateKeyException e) {
+    throw new ConcurrentModificationException(
+        "Account was modified by another transaction"
+    );
+}
+```
+
+### JSON Serialization
+
+Events are stored as JSONB in PostgreSQL:
+
+```java
+String eventData = objectMapper.writeValueAsString(event);
+
+jdbc.update("""
+    INSERT INTO events (event_id, aggregate_id, event_type, event_data, version, occurred_at)
+    VALUES (?, ?, ?, ?::jsonb, ?, ?)
+    """,
+    event.eventId(),
+    event.aggregateId(),
+    "Account",
+    event.eventType(),
+    eventData,  // ← JSON string
+    sequenceVersion,
+    Timestamp.from(event.occurredAt())
+);
+```
+
+**Why JSONB?**
+- Queryable (can search inside JSON)
+- Compressed storage
+- No schema changes needed for event structure changes
+
+---
+
+## 9. Redis Balance Cache: Sub-millisecond Reads
+
+### Why Cache?
+
+```
+WITHOUT CACHE:
+Request → Load 100 events → Replay → Calculate balance → Return
+Time: 10-50ms
+
+WITH CACHE:
+Request → Check Redis → Return cached balance
+Time: 0.1-1ms ✨
+```
+
+### Cache Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         AccountService                          │
+│                                                                 │
+│  getBalance(accountId):                                         │
+│    1. Check cache first (fast path)                             │
+│    2. If miss → load from event store (slow path)               │
+│    3. Update cache                                              │
+│    4. Return balance                                            │
+└─────────────────────────────────────────────────────────────────┘
+                 │                              │
+                 ▼                              ▼
+        ┌───────────────┐              ┌───────────────┐
+        │     Redis     │              │  PostgreSQL   │
+        │   (0.1ms)     │              │   (10ms)      │
+        │               │              │               │
+        │ balance:abc → │              │ events table  │
+        │ {amt:500,USD} │              │               │
+        └───────────────┘              └───────────────┘
+```
+
+### Cache Invalidation
+
+**Rule:** Update cache on every write operation.
+
+```java
+// In AccountService:
+public DepositResponse deposit(DepositCommand command) {
+    Account account = eventStore.load(command.accountId());
+    account.deposit(command.amount(), ...);
+    eventStore.save(account);
+    
+    // 👇 Update cache with new balance
+    balanceCache.cache(account.getId(), account.getBalance());
+    
+    return new DepositResponse(...);
+}
+```
+
+### TTL (Time To Live)
+
+```java
+private static final Duration CACHE_TTL = Duration.ofMinutes(30);
+
+public void cache(AccountId accountId, Money balance) {
+    redis.opsForValue().set(key, value, CACHE_TTL);
+    //                                  ↑ Auto-expire after 30 min
+}
+```
+
+**Why TTL?**
+- Prevents stale data if cache update fails
+- Limits memory usage
+- Forces periodic refresh from source of truth
+
+---
+
+## 10. Idempotency Service: Exactly-Once Semantics
+
+### The Problem
+
+```
+User clicks "Transfer $100" button
+Network glitch → No response
+User clicks again (thinking it didn't work)
+
+WITHOUT IDEMPOTENCY:
+Transfer #1: $100 sent ✅
+Transfer #2: $100 sent ✅  ← DUPLICATE! User lost $200!
+
+WITH IDEMPOTENCY:
+Transfer #1: $100 sent ✅
+Transfer #2: "Already processed" ← Same transaction ID
+```
+
+### How It Works
+
+```java
+public <T> T executeOnce(String idempotencyKey, Supplier<T> operation) {
+    // 1. Check if already processed
+    if (isProcessed(idempotencyKey)) {
+        return getCachedResult(idempotencyKey);
+    }
+    
+    // 2. Execute operation
+    T result = operation.get();
+    
+    // 3. Cache result for future duplicate requests
+    cacheResult(idempotencyKey, result);
+    
+    return result;
+}
+```
+
+### Usage in AccountService
+
+```java
+public DepositResponse deposit(DepositCommand command) {
+    return idempotency.executeOnce(command.transactionId(), () -> {
+        // This code runs AT MOST ONCE for each transactionId
+        Account account = eventStore.load(command.accountId());
+        account.deposit(command.amount(), command.transactionId(), ...);
+        eventStore.save(account);
+        return new DepositResponse(...);
+    });
+}
+```
+
+### Database Schema
+
+```sql
+CREATE TABLE idempotency_keys (
+    idempotency_key VARCHAR(255) NOT NULL UNIQUE,  -- "tx-12345"
+    response_data   JSONB,                          -- Cached result
+    expires_at      TIMESTAMP WITH TIME ZONE        -- Auto-cleanup
+);
+```
+
+---
+
+## 11. AccountService: Application Layer
+
+### What Does the Application Layer Do?
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    Application Layer                            │
+│                                                                 │
+│  • Receives commands from API layer                             │
+│  • Loads aggregates from repositories                           │
+│  • Invokes domain logic (Account.deposit())                     │
+│  • Persists changes to event store                              │
+│  • Updates caches                                               │
+│  • Returns responses                                            │
+│                                                                 │
+│  ❌ Does NOT contain business rules (those are in Account)      │
+│  ❌ Does NOT know about HTTP/REST (that's API layer)            │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Deposit Flow Example
+
+```java
+@Transactional
+public DepositResponse deposit(DepositCommand command) {
+    // ① Idempotency check
+    return idempotency.executeOnce(command.transactionId(), () -> {
+        
+        // ② Load aggregate from event store (replay events)
+        Account account = eventStore.load(command.accountId());
+        
+        // ③ Execute domain logic (validate + create event)
+        account.deposit(
+            command.amount(),
+            command.transactionId(),
+            command.description()
+        );
+        
+        // ④ Save new events to database
+        eventStore.save(account);
+        
+        // ⑤ Update cache
+        balanceCache.cache(account.getId(), account.getBalance());
+        
+        // ⑥ Return response DTO
+        return new DepositResponse(
+            command.accountId().toString(),
+            command.transactionId(),
+            command.amount(),
+            account.getBalance(),
+            Instant.now()
+        );
+    });
+}
+```
+
+### Commands vs Responses
+
+**Commands** = Input (what we want to do)
+```java
+public record DepositCommand(
+    AccountId accountId,
+    Money amount,
+    String transactionId,
+    String description
+) {}
+```
+
+**Responses** = Output (what happened)
+```java
+public record DepositResponse(
+    String accountId,
+    String transactionId,
+    Money depositedAmount,
+    Money newBalance,
+    Instant timestamp
+) {}
+```
+
+### Why Sealed Commands?
+
+```java
+public sealed interface AccountCommand 
+    permits CreateAccountCommand, DepositCommand, 
+            WithdrawCommand, TransferCommand, CloseAccountCommand {}
+```
+
+Same benefits as sealed events:
+- Compiler enforces handling all command types
+- Clear list of all operations
+- Can use in switch expressions
+
+---
+
+## 12. Unit Tests: Testing Without Database
+
+### Why Our Tests Are Special
+
+```
+Traditional Tests:                    Our Tests:
+┌────────────────────────┐           ┌────────────────────────┐
+│ @SpringBootTest        │           │ class AccountTest {    │
+│ Start container        │           │   // No Spring!        │
+│ Connect to DB          │           │   // No containers!    │
+│ Run migrations         │           │   // Pure Java!        │
+│ Insert test data       │           │                        │
+│ Run test               │           │   Account account =    │
+│ Rollback               │           │     Account.create(...);│
+│ Stop container         │           │   account.deposit(...);│
+│                        │           │   assertThat(...);     │
+│ Time: 30-60 seconds    │           │                        │
+└────────────────────────┘           │ Time: 50 milliseconds  │
+                                     └────────────────────────┘
+```
+
+### Test Structure (Given-When-Then)
+
+```java
+@Test
+@DisplayName("should increase balance on deposit")
+void shouldIncreaseBalanceOnDeposit() {
+    // GIVEN: An account with zero balance
+    Account account = Account.create("owner-123", Currency.USD, "SAVINGS");
+    account.clearUncommittedEvents();  // Clear creation event
+    Money depositAmount = Money.of("100.00", Currency.USD);
+    
+    // WHEN: We deposit money
+    account.deposit(depositAmount, "tx-001", "Salary");
+    
+    // THEN: Balance increases
+    assertThat(account.getBalance().amount())
+        .isEqualByComparingTo(new BigDecimal("100.00"));
+}
+```
+
+### Testing Business Rules
+
+```java
+@Test
+@DisplayName("should reject withdrawal exceeding balance")
+void shouldRejectWithdrawalExceedingBalance() {
+    // GIVEN: Account with $100
+    Account account = Account.create("owner-123", Currency.USD, "SAVINGS");
+    account.deposit(Money.of("100.00", Currency.USD), "tx-001", "Initial");
+    
+    // WHEN/THEN: Trying to withdraw $150 fails
+    assertThatThrownBy(() -> 
+        account.withdraw(Money.of("150.00", Currency.USD), "tx-002", "Too much")
+    ).isInstanceOf(InsufficientBalanceException.class)
+     .hasMessageContaining("100.00")   // Current balance
+     .hasMessageContaining("150.00");  // Requested amount
+}
+```
+
+### Testing Event Sourcing Reconstitution
+
+```java
+@Test
+@DisplayName("should reconstitute account from events")
+void shouldReconstituteAccountFromEvents() {
+    // GIVEN: Events that happened in the past
+    AccountId accountId = AccountId.generate();
+    List<DomainEvent> events = List.of(
+        AccountCreatedEvent.create(accountId, "owner", Currency.USD, "SAVINGS"),
+        MoneyDepositedEvent.create(accountId, Money.of("1000", Currency.USD), "tx-1", "Salary"),
+        MoneyWithdrawnEvent.create(accountId, Money.of("200", Currency.USD), "tx-2", "Rent")
+    );
+    
+    // WHEN: We reconstitute from events
+    Account account = Account.reconstitute(events);
+    
+    // THEN: State reflects all events
+    assertThat(account.getBalance().amount())
+        .isEqualByComparingTo(new BigDecimal("800.00"));  // 1000 - 200
+    assertThat(account.getVersion()).isEqualTo(3);
+    assertThat(account.getUncommittedEvents()).isEmpty(); // Historical!
+}
+```
+
+---
+
+## 13. Complete Week 3-4 File Structure
+
+```
+services/account-service/src/main/java/com/prometheus/account/
+│
+├── application/                          # 🎯 USE CASE ORCHESTRATION
+│   └── service/
+│       ├── AccountCommand.java           # Sealed command records
+│       ├── AccountResponse.java          # Response DTOs
+│       └── AccountService.java           # Main service (260 lines)
+│
+└── infrastructure/                       # 🔧 EXTERNAL CONNECTIONS
+    ├── repository/
+    │   ├── EventStoreRepository.java     # Interface (port)
+    │   ├── JdbcEventStoreRepository.java # PostgreSQL implementation
+    │   ├── BalanceCacheRepository.java   # Interface (port)
+    │   └── RedisBalanceCacheRepository.java  # Redis implementation
+    └── service/
+        └── IdempotencyService.java       # Exactly-once semantics
+
+services/account-service/src/test/java/com/prometheus/account/
+└── domain/model/
+    ├── AccountTest.java                  # 15 test cases
+    └── MoneyTest.java                    # 11 test cases
+```
+
+---
+
+## Summary: Month 2 Complete! 🎉
+
+| Week | What We Built | Why It Matters |
+|------|---------------|----------------|
+| 1-2 | Domain Model (Account, Money, Events) | Pure business logic, no framework |
+| 3-4 | Event Store + Service Layer + Tests | Connect domain to real database |
+
+### Total Code Written
+
+| Category | Files | Lines |
+|----------|-------|-------|
+| Domain Model | 11 | ~600 |
+| Infrastructure | 5 | ~400 |
+| Application | 3 | ~350 |
+| Tests | 2 | ~350 |
+| **Total** | **21** | **~1700** |
+
+### Key Patterns Used
+
+1. **Event Sourcing** - Store events, derive state
+2. **CQRS** - Commands change state, queries read cache
+3. **Repository Pattern** - Abstract data access
+4. **Hexagonal Architecture** - Ports and adapters
+5. **Idempotency** - Exactly-once semantics
+6. **Cache-Aside** - Read from cache, fallback to DB
+
