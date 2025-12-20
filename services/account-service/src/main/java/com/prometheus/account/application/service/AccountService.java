@@ -1,0 +1,284 @@
+package com.prometheus.account.application.service;
+
+import com.prometheus.account.application.service.AccountCommand.*;
+import com.prometheus.account.application.service.AccountResponse.*;
+import com.prometheus.account.domain.model.Account;
+import com.prometheus.account.domain.model.AccountId;
+import com.prometheus.account.domain.model.Money;
+import com.prometheus.account.infrastructure.repository.BalanceCacheRepository;
+import com.prometheus.account.infrastructure.repository.EventStoreRepository;
+import com.prometheus.account.infrastructure.service.IdempotencyService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+/**
+ * Account Application Service - Orchestrates use cases.
+ * 
+ * This is the application layer that:
+ * - Receives commands from controllers
+ * - Loads aggregates from repositories
+ * - Invokes domain logic
+ * - Persists changes
+ * - Updates caches
+ * - Returns responses
+ * 
+ * Uses Virtual Threads (Java 21) for efficient I/O handling.
+ */
+@Service
+public class AccountService {
+    
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
+    
+    private final EventStoreRepository eventStore;
+    private final BalanceCacheRepository balanceCache;
+    private final IdempotencyService idempotency;
+    
+    public AccountService(
+            EventStoreRepository eventStore,
+            BalanceCacheRepository balanceCache,
+            IdempotencyService idempotency) {
+        this.eventStore = eventStore;
+        this.balanceCache = balanceCache;
+        this.idempotency = idempotency;
+    }
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // COMMANDS (Write Operations)
+    // ═══════════════════════════════════════════════════════════════════════
+    
+    /**
+     * Create a new account.
+     */
+    @Transactional
+    public AccountCreatedResponse createAccount(CreateAccountCommand command) {
+        log.info("Creating account for owner: {}, currency: {}, type: {}", 
+            command.ownerId(), command.currency(), command.accountType());
+        
+        // Create the aggregate
+        Account account = Account.create(
+            command.ownerId(),
+            command.currency(),
+            command.accountType()
+        );
+        
+        // Save to event store
+        eventStore.save(account);
+        
+        // Cache the initial balance
+        balanceCache.cache(account.getId(), account.getBalance());
+        
+        log.info("Created account: {}", account.getId());
+        
+        return new AccountCreatedResponse(
+            account.getId().toString(),
+            account.getOwnerId(),
+            account.getCurrency(),
+            account.getAccountType(),
+            account.getBalance(),
+            Instant.now()
+        );
+    }
+    
+    /**
+     * Deposit money into an account (with idempotency).
+     */
+    @Transactional
+    public DepositResponse deposit(DepositCommand command) {
+        log.info("Deposit request: accountId={}, amount={}, transactionId={}", 
+            command.accountId(), command.amount().toFormattedString(), command.transactionId());
+        
+        return idempotency.executeOnce(command.transactionId(), () -> {
+            // Load account from event store
+            Account account = eventStore.load(command.accountId());
+            
+            // Execute domain operation
+            account.deposit(
+                command.amount(),
+                command.transactionId(),
+                command.description()
+            );
+            
+            // Save new events
+            eventStore.save(account);
+            
+            // Update cache
+            balanceCache.cache(account.getId(), account.getBalance());
+            
+            log.info("Deposit completed: accountId={}, newBalance={}", 
+                account.getId(), account.getBalance().toFormattedString());
+            
+            return new DepositResponse(
+                command.accountId().toString(),
+                command.transactionId(),
+                command.amount(),
+                account.getBalance(),
+                Instant.now()
+            );
+        });
+    }
+    
+    /**
+     * Withdraw money from an account (with idempotency).
+     */
+    @Transactional
+    public WithdrawResponse withdraw(WithdrawCommand command) {
+        log.info("Withdraw request: accountId={}, amount={}, transactionId={}", 
+            command.accountId(), command.amount().toFormattedString(), command.transactionId());
+        
+        return idempotency.executeOnce(command.transactionId(), () -> {
+            // Load account from event store
+            Account account = eventStore.load(command.accountId());
+            
+            // Execute domain operation (validates sufficient balance)
+            account.withdraw(
+                command.amount(),
+                command.transactionId(),
+                command.description()
+            );
+            
+            // Save new events
+            eventStore.save(account);
+            
+            // Update cache
+            balanceCache.cache(account.getId(), account.getBalance());
+            
+            log.info("Withdrawal completed: accountId={}, newBalance={}", 
+                account.getId(), account.getBalance().toFormattedString());
+            
+            return new WithdrawResponse(
+                command.accountId().toString(),
+                command.transactionId(),
+                command.amount(),
+                account.getBalance(),
+                Instant.now()
+            );
+        });
+    }
+    
+    /**
+     * Transfer money between accounts (with idempotency).
+     */
+    @Transactional
+    public TransferResponse transfer(TransferCommand command) {
+        log.info("Transfer request: from={}, to={}, amount={}, transactionId={}", 
+            command.fromAccountId(), command.toAccountId(), 
+            command.amount().toFormattedString(), command.transactionId());
+        
+        return idempotency.executeOnce(command.transactionId(), () -> {
+            // Load both accounts
+            Account fromAccount = eventStore.load(command.fromAccountId());
+            Account toAccount = eventStore.load(command.toAccountId());
+            
+            // Withdraw from source (validates balance)
+            fromAccount.withdraw(
+                command.amount(),
+                command.transactionId() + "-out",
+                "Transfer to " + command.toAccountId()
+            );
+            
+            // Deposit to destination
+            toAccount.deposit(
+                command.amount(),
+                command.transactionId() + "-in",
+                "Transfer from " + command.fromAccountId()
+            );
+            
+            // Save both
+            eventStore.save(fromAccount);
+            eventStore.save(toAccount);
+            
+            // Update caches
+            balanceCache.cache(fromAccount.getId(), fromAccount.getBalance());
+            balanceCache.cache(toAccount.getId(), toAccount.getBalance());
+            
+            log.info("Transfer completed: from={} ({}) to={} ({})", 
+                fromAccount.getId(), fromAccount.getBalance().toFormattedString(),
+                toAccount.getId(), toAccount.getBalance().toFormattedString());
+            
+            return new TransferResponse(
+                command.transactionId(),
+                command.fromAccountId().toString(),
+                command.toAccountId().toString(),
+                command.amount(),
+                fromAccount.getBalance(),
+                toAccount.getBalance(),
+                Instant.now()
+            );
+        });
+    }
+    
+    // ═══════════════════════════════════════════════════════════════════════
+    // QUERIES (Read Operations)
+    // ═══════════════════════════════════════════════════════════════════════
+    
+    /**
+     * Get current account balance (cache-first).
+     */
+    @Transactional(readOnly = true)
+    public BalanceResponse getBalance(AccountId accountId) {
+        // Try cache first (fast path)
+        Money balance = balanceCache.getBalance(accountId)
+            .orElseGet(() -> {
+                // Cache miss - load from event store
+                Account account = eventStore.load(accountId);
+                balanceCache.cache(accountId, account.getBalance());
+                return account.getBalance();
+            });
+        
+        return new BalanceResponse(
+            accountId.toString(),
+            balance,
+            Instant.now()
+        );
+    }
+    
+    /**
+     * Get balance at a specific point in time (time travel query).
+     */
+    @Transactional(readOnly = true)
+    public BalanceResponse getBalanceAtTime(AccountId accountId, Instant asOf) {
+        var events = eventStore.loadEventsUntil(accountId, asOf);
+        
+        if (events.isEmpty()) {
+            throw new com.prometheus.account.domain.exception.AccountNotFoundException(accountId);
+        }
+        
+        Account account = Account.reconstitute(events);
+        
+        return new BalanceResponse(
+            accountId.toString(),
+            account.getBalance(),
+            asOf
+        );
+    }
+    
+    /**
+     * Get full account details.
+     */
+    @Transactional(readOnly = true)
+    public AccountDetailsResponse getAccountDetails(AccountId accountId) {
+        Account account = eventStore.load(accountId);
+        
+        return new AccountDetailsResponse(
+            account.getId().toString(),
+            account.getOwnerId(),
+            account.getCurrency(),
+            account.getAccountType(),
+            account.getStatus(),
+            account.getBalance(),
+            account.getVersion()
+        );
+    }
+    
+    /**
+     * Check if an account exists.
+     */
+    @Transactional(readOnly = true)
+    public boolean accountExists(AccountId accountId) {
+        return eventStore.exists(accountId);
+    }
+}

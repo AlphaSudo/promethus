@@ -77,16 +77,16 @@
 
 ```
 com.prometheus.account/
-├── domain/                    # 💎 CORE: Pure business logic, no frameworks
-│   ├── model/                 # Aggregates + Value Objects
-│   ├── event/                 # Domain Events
-│   └── exception/             # Domain-specific errors
-├── application/               # Use cases, orchestration (coming Week 3-4)
+├── domain/                 # 💎 CORE: Pure business logic, no frameworks
+│   ├── model/               # Aggregates + Value Objects
+│   ├── event/               # Domain Events
+│   └── exception/           # Domain-specific errors
+├── application/             # Use cases, orchestration (coming Week 3-4)
 │   └── service/
-├── infrastructure/            # Framework stuff, DB, external (coming later)
+├── infrastructure/          # Framework stuff, DB, external ( later)
 │   ├── repository/
 │   └── config/
-└── api/                       # REST controllers, DTOs (coming later)
+└── api/                      # REST controllers, DTOs ( later)
     ├── controller/
     └── dto/
 ```
