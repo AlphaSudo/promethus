@@ -1,0 +1,29 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# TEST CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════
+# Overrides for test environment - disables external dependencies
+
+spring:
+  main:
+    allow-bean-definition-overriding: true
+
+  # Disable Flyway in tests (schema managed by test setup)
+  flyway:
+    enabled: false
+
+  # Disable JPA auto-config for WebMvc tests
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+  # Disable OAuth2 JWT auto-configuration for tests
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://localhost/test-realm
+
+logging:
+  level:
+    root: WARN
+    com.prometheus: DEBUG

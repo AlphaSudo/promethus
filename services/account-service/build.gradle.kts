@@ -37,9 +37,8 @@ dependencies {
     // Database
     runtimeOnly("org.postgresql:postgresql")
     
-    // Flyway for migrations
+    // Flyway for migrations (PostgreSQL support included in flyway-core for Flyway 9.x / Spring Boot 3.2.x)
     implementation("org.flywaydb:flyway-core")
-    implementation("org.flywaydb:flyway-database-postgresql")
     
     // JSON processing
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
