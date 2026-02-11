@@ -9,6 +9,9 @@ import com.prometheus.account.domain.model.AccountId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -140,7 +143,9 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
         return version != null ? version : 0;
     }
 
-    private List<DomainEvent> loadAllEvents(AccountId accountId) {
+    @Override
+    @Transactional(readOnly = true)
+    public List<DomainEvent> loadAllEvents(AccountId accountId) {
         String sql = """
                 SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
                 FROM events
@@ -149,6 +154,35 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
                 """;
 
         return jdbc.query(sql, new EventRowMapper(), accountId.value());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<DomainEvent> loadEventsPaginated(AccountId accountId, Pageable pageable) {
+        // Count total events for this account
+        String countSql = """
+                SELECT COUNT(*) FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account'
+                """;
+        Long totalEvents = jdbc.queryForObject(countSql, Long.class, accountId.value());
+        long total = totalEvents != null ? totalEvents : 0;
+
+        // Load page of events (newest first for transaction history)
+        String sql = """
+                SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
+                FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account'
+                ORDER BY version DESC
+                LIMIT ? OFFSET ?
+                """;
+
+        List<DomainEvent> events = jdbc.query(
+                sql, new EventRowMapper(),
+                accountId.value(),
+                pageable.getPageSize(),
+                pageable.getOffset());
+
+        return new PageImpl<>(events, pageable, total);
     }
 
     /**

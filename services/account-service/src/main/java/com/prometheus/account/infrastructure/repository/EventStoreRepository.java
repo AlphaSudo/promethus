@@ -6,6 +6,8 @@ import com.prometheus.account.domain.model.AccountId;
 
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Repository interface for Event Store operations.
@@ -48,6 +50,23 @@ public interface EventStoreRepository {
      * @return List of events in order
      */
     List<DomainEvent> loadEventsUntil(AccountId accountId, Instant until);
+
+    /**
+     * Load all events for an account.
+     * 
+     * @param accountId The account identifier
+     * @return List of all events in version order
+     */
+    List<DomainEvent> loadAllEvents(AccountId accountId);
+
+    /**
+     * Load events for an account with pagination (newest first).
+     * 
+     * @param accountId The account identifier
+     * @param pageable  Pagination parameters
+     * @return Page of events in reverse chronological order
+     */
+    Page<DomainEvent> loadEventsPaginated(AccountId accountId, Pageable pageable);
 
     /**
      * Get the current version of an aggregate.

@@ -29,15 +29,15 @@ import java.time.Instant;
 @Tag(name = "Accounts", description = "Account management operations")
 @SecurityRequirement(name = "oauth2")
 public class AccountController {
-    
+
     private static final Logger log = LoggerFactory.getLogger(AccountController.class);
-    
+
     private final AccountService accountService;
-    
+
     public AccountController(AccountService accountService) {
         this.accountService = accountService;
     }
-    
+
     /**
      * Create a new account.
      */
@@ -46,21 +46,20 @@ public class AccountController {
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<AccountCreatedDto> createAccount(
             @Valid @RequestBody CreateAccountRequest request) {
-        
+
         log.info("Creating account for owner: {}", request.ownerId());
-        
+
         var command = new CreateAccountCommand(
-            request.ownerId(),
-            request.currency(),
-            request.accountType()
-        );
-        
+                request.ownerId(),
+                request.currency(),
+                request.accountType());
+
         var response = accountService.createAccount(command);
         var dto = AccountCreatedDto.from(response);
-        
+
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
-    
+
     /**
      * Get account details.
      */
@@ -68,15 +67,15 @@ public class AccountController {
     @Operation(summary = "Get account details", description = "Retrieves full account information")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<AccountDetailsDto> getAccount(@PathVariable String accountId) {
-        
+
         log.info("Getting account details: {}", accountId);
-        
+
         var response = accountService.getAccountDetails(AccountId.from(accountId));
         var dto = AccountDetailsDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
-    
+
     /**
      * Get account balance.
      */
@@ -84,15 +83,15 @@ public class AccountController {
     @Operation(summary = "Get account balance", description = "Retrieves current account balance (cached)")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<BalanceDto> getBalance(@PathVariable String accountId) {
-        
+
         log.info("Getting balance for account: {}", accountId);
-        
+
         var response = accountService.getBalance(AccountId.from(accountId));
         var dto = BalanceDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
-    
+
     /**
      * Get balance at specific time (time travel query).
      */
@@ -102,16 +101,36 @@ public class AccountController {
     public ResponseEntity<BalanceDto> getBalanceAtTime(
             @PathVariable String accountId,
             @PathVariable String timestamp) {
-        
+
         log.info("Getting balance for account {} at time {}", accountId, timestamp);
-        
+
         Instant asOf = Instant.parse(timestamp);
         var response = accountService.getBalanceAtTime(AccountId.from(accountId), asOf);
         var dto = BalanceDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
-    
+
+    /**
+     * Get paginated transaction history.
+     */
+    @GetMapping("/{accountId}/transactions")
+    @Operation(summary = "Get transaction history", description = "Retrieves paginated transaction history for an account")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<TransactionHistoryDto> getTransactionHistory(
+            @PathVariable String accountId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        log.info("Getting transactions for account {}, page {}, size {}", accountId, page, size);
+
+        var pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        var response = accountService.getTransactionHistory(AccountId.from(accountId), pageable);
+        var dto = TransactionHistoryDto.from(response);
+
+        return ResponseEntity.ok(dto);
+    }
+
     /**
      * Deposit money into account.
      */
@@ -121,23 +140,22 @@ public class AccountController {
     public ResponseEntity<DepositDto> deposit(
             @PathVariable String accountId,
             @Valid @RequestBody DepositRequest request) {
-        
-        log.info("Deposit request: account={}, amount={}, txId={}", 
-            accountId, request.amount(), request.transactionId());
-        
+
+        log.info("Deposit request: account={}, amount={}, txId={}",
+                accountId, request.amount(), request.transactionId());
+
         var command = new DepositCommand(
-            AccountId.from(accountId),
-            Money.of(request.amount(), request.currency()),
-            request.transactionId(),
-            request.description()
-        );
-        
+                AccountId.from(accountId),
+                Money.of(request.amount(), request.currency()),
+                request.transactionId(),
+                request.description());
+
         var response = accountService.deposit(command);
         var dto = DepositDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
-    
+
     /**
      * Withdraw money from account.
      */
@@ -147,23 +165,22 @@ public class AccountController {
     public ResponseEntity<WithdrawDto> withdraw(
             @PathVariable String accountId,
             @Valid @RequestBody WithdrawRequest request) {
-        
-        log.info("Withdraw request: account={}, amount={}, txId={}", 
-            accountId, request.amount(), request.transactionId());
-        
+
+        log.info("Withdraw request: account={}, amount={}, txId={}",
+                accountId, request.amount(), request.transactionId());
+
         var command = new WithdrawCommand(
-            AccountId.from(accountId),
-            Money.of(request.amount(), request.currency()),
-            request.transactionId(),
-            request.description()
-        );
-        
+                AccountId.from(accountId),
+                Money.of(request.amount(), request.currency()),
+                request.transactionId(),
+                request.description());
+
         var response = accountService.withdraw(command);
         var dto = WithdrawDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
-    
+
     /**
      * Transfer money between accounts.
      */
@@ -171,22 +188,21 @@ public class AccountController {
     @Operation(summary = "Transfer money", description = "Transfers money between two accounts (idempotent)")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<TransferDto> transfer(@Valid @RequestBody TransferRequest request) {
-        
-        log.info("Transfer request: from={}, to={}, amount={}, txId={}", 
-            request.fromAccountId(), request.toAccountId(), 
-            request.amount(), request.transactionId());
-        
+
+        log.info("Transfer request: from={}, to={}, amount={}, txId={}",
+                request.fromAccountId(), request.toAccountId(),
+                request.amount(), request.transactionId());
+
         var command = new TransferCommand(
-            AccountId.from(request.fromAccountId()),
-            AccountId.from(request.toAccountId()),
-            Money.of(request.amount(), request.currency()),
-            request.transactionId(),
-            request.description()
-        );
-        
+                AccountId.from(request.fromAccountId()),
+                AccountId.from(request.toAccountId()),
+                Money.of(request.amount(), request.currency()),
+                request.transactionId(),
+                request.description());
+
         var response = accountService.transfer(command);
         var dto = TransferDto.from(response);
-        
+
         return ResponseEntity.ok(dto);
     }
 }
