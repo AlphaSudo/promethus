@@ -1,6 +1,5 @@
 package com.prometheus.account.api.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prometheus.account.api.exception.GlobalExceptionHandler;
 import com.prometheus.account.application.service.AccountResponse.*;
 import com.prometheus.account.application.service.AccountService;
@@ -47,9 +46,6 @@ class AccountControllerTest {
 
         @Autowired
         private MockMvc mockMvc;
-
-        @Autowired
-        private ObjectMapper objectMapper;
 
         @MockBean
         private AccountService accountService;

@@ -10,7 +10,6 @@ import com.prometheus.account.domain.model.*;
 import com.prometheus.account.infrastructure.repository.BalanceCacheRepository;
 import com.prometheus.account.infrastructure.repository.EventStoreRepository;
 import com.prometheus.account.infrastructure.service.IdempotencyService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

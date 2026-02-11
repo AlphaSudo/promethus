@@ -20,29 +20,29 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ConcurrentModificationException;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * PostgreSQL implementation of the Event Store.
  * 
  * Uses JDBC for simple, efficient event storage with:
- * - Optimistic concurrency control (unique constraint on aggregate_id + version)
+ * - Optimistic concurrency control (unique constraint on aggregate_id +
+ * version)
  * - JSON serialization for event data
  * - Efficient querying by aggregate ID
  */
 @Repository
 public class JdbcEventStoreRepository implements EventStoreRepository {
-    
+
     private static final Logger log = LoggerFactory.getLogger(JdbcEventStoreRepository.class);
-    
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-    
+
     public JdbcEventStoreRepository(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
-    
+
     @Override
     @Transactional
     public void save(Account account) {
@@ -51,63 +51,61 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
             log.debug("No uncommitted events to save for account {}", account.getId());
             return;
         }
-        
+
         log.debug("Saving {} events for account {}", events.size(), account.getId());
-        
+
         long currentVersion = account.getVersion() - events.size();
-        
+
         for (DomainEvent event : events) {
             currentVersion++;
             try {
                 insertEvent(event, currentVersion);
             } catch (DuplicateKeyException e) {
                 throw new ConcurrentModificationException(
-                    "Account " + account.getId() + " was modified by another transaction"
-                );
+                        "Account " + account.getId() + " was modified by another transaction");
             }
         }
-        
+
         account.clearUncommittedEvents();
-        log.info("Saved {} events for account {}, new version: {}", 
-            events.size(), account.getId(), account.getVersion());
+        log.info("Saved {} events for account {}, new version: {}",
+                events.size(), account.getId(), account.getVersion());
     }
-    
+
     private void insertEvent(DomainEvent event, long sequenceVersion) {
         String sql = """
-            INSERT INTO events 
-            (event_id, aggregate_id, aggregate_type, event_type, event_data, version, occurred_at)
-            VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)
-            """;
-        
+                INSERT INTO events
+                (event_id, aggregate_id, aggregate_type, event_type, event_data, version, occurred_at)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)
+                """;
+
         try {
             String eventData = objectMapper.writeValueAsString(event);
-            
+
             jdbc.update(sql,
-                event.eventId(),
-                event.aggregateId(),
-                "Account",
-                event.eventType(),
-                eventData,
-                sequenceVersion,
-                Timestamp.from(event.occurredAt())
-            );
+                    event.eventId(),
+                    event.aggregateId(),
+                    "Account",
+                    event.eventType(),
+                    eventData,
+                    sequenceVersion,
+                    Timestamp.from(event.occurredAt()));
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Failed to serialize event: " + event.eventType(), e);
         }
     }
-    
+
     @Override
     @Transactional(readOnly = true)
     public Account load(AccountId accountId) {
         List<DomainEvent> events = loadAllEvents(accountId);
-        
+
         if (events.isEmpty()) {
             throw new AccountNotFoundException(accountId);
         }
-        
+
         return Account.reconstitute(events);
     }
-    
+
     @Override
     @Transactional(readOnly = true)
     public boolean exists(AccountId accountId) {
@@ -115,44 +113,44 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
         Integer count = jdbc.queryForObject(sql, Integer.class, accountId.value());
         return count != null && count > 0;
     }
-    
+
     @Override
     @Transactional(readOnly = true)
     public List<DomainEvent> loadEventsUntil(AccountId accountId, Instant until) {
         String sql = """
-            SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
-            FROM events
-            WHERE aggregate_id = ? AND aggregate_type = 'Account' AND occurred_at <= ?
-            ORDER BY version ASC
-            """;
-        
+                SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
+                FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account' AND occurred_at <= ?
+                ORDER BY version ASC
+                """;
+
         return jdbc.query(sql, new EventRowMapper(), accountId.value(), Timestamp.from(until));
     }
-    
+
     @Override
     @Transactional(readOnly = true)
     public long getCurrentVersion(AccountId accountId) {
         String sql = """
-            SELECT COALESCE(MAX(version), 0) 
-            FROM events 
-            WHERE aggregate_id = ? AND aggregate_type = 'Account'
-            """;
-        
+                SELECT COALESCE(MAX(version), 0)
+                FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account'
+                """;
+
         Long version = jdbc.queryForObject(sql, Long.class, accountId.value());
         return version != null ? version : 0;
     }
-    
+
     private List<DomainEvent> loadAllEvents(AccountId accountId) {
         String sql = """
-            SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
-            FROM events
-            WHERE aggregate_id = ? AND aggregate_type = 'Account'
-            ORDER BY version ASC
-            """;
-        
+                SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
+                FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account'
+                ORDER BY version ASC
+                """;
+
         return jdbc.query(sql, new EventRowMapper(), accountId.value());
     }
-    
+
     /**
      * RowMapper for deserializing events from the database.
      */
@@ -161,18 +159,18 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
         public DomainEvent mapRow(ResultSet rs, int rowNum) throws SQLException {
             String eventType = rs.getString("event_type");
             String eventData = rs.getString("event_data");
-            
+
             try {
                 return switch (eventType) {
-                    case "AccountCreatedEvent" -> 
+                    case "AccountCreatedEvent" ->
                         objectMapper.readValue(eventData, AccountCreatedEvent.class);
-                    case "MoneyDepositedEvent" -> 
+                    case "MoneyDepositedEvent" ->
                         objectMapper.readValue(eventData, MoneyDepositedEvent.class);
-                    case "MoneyWithdrawnEvent" -> 
+                    case "MoneyWithdrawnEvent" ->
                         objectMapper.readValue(eventData, MoneyWithdrawnEvent.class);
-                    case "AccountClosedEvent" -> 
+                    case "AccountClosedEvent" ->
                         objectMapper.readValue(eventData, AccountClosedEvent.class);
-                    default -> 
+                    default ->
                         throw new IllegalArgumentException("Unknown event type: " + eventType);
                 };
             } catch (JsonProcessingException e) {

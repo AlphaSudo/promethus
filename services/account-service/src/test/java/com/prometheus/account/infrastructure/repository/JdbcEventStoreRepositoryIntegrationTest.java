@@ -13,7 +13,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 
@@ -32,6 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 @DisplayName("JdbcEventStoreRepository Integration Tests")
 class JdbcEventStoreRepositoryIntegrationTest {
 
+    @SuppressWarnings("resource") // Lifecycle managed by Testcontainers @Container annotation
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("prometheus_test")

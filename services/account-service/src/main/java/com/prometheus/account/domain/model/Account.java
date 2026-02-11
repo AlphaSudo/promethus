@@ -3,11 +3,9 @@ package com.prometheus.account.domain.model;
 import com.prometheus.account.domain.event.*;
 import com.prometheus.account.domain.exception.*;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Account Aggregate Root - Event Sourced
@@ -22,11 +20,11 @@ import java.util.UUID;
  * - Uncommitted events are collected for persistence
  */
 public class Account {
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // STATE
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     private AccountId id;
     private String ownerId;
     private Money balance;
@@ -34,23 +32,23 @@ public class Account {
     private AccountStatus status;
     private String accountType;
     private long version;
-    
+
     // Uncommitted events waiting to be persisted
     private final List<DomainEvent> uncommittedEvents = new ArrayList<>();
-    
+
     // Private constructor - use factory methods
     private Account() {
     }
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // FACTORY METHODS
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     /**
      * Create a new account.
      * 
-     * @param ownerId The owner's unique identifier
-     * @param currency The account currency
+     * @param ownerId     The owner's unique identifier
+     * @param currency    The account currency
      * @param accountType The type of account (SAVINGS, CHECKING, etc.)
      * @return A new Account with AccountCreatedEvent applied
      */
@@ -64,19 +62,18 @@ public class Account {
         if (accountType == null || accountType.isBlank()) {
             throw new IllegalArgumentException("Account type cannot be null or blank");
         }
-        
+
         var account = new Account();
         var event = AccountCreatedEvent.create(
-            AccountId.generate(),
-            ownerId,
-            currency,
-            accountType
-        );
-        
+                AccountId.generate(),
+                ownerId,
+                currency,
+                accountType);
+
         account.apply(event);
         return account;
     }
-    
+
     /**
      * Reconstitute an account from a list of events (Event Sourcing).
      * 
@@ -87,7 +84,7 @@ public class Account {
         if (events == null || events.isEmpty()) {
             throw new IllegalArgumentException("Cannot reconstitute from empty events");
         }
-        
+
         var account = new Account();
         for (DomainEvent event : events) {
             account.applyEvent(event);
@@ -96,40 +93,39 @@ public class Account {
         account.uncommittedEvents.clear();
         return account;
     }
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // COMMANDS (Business Operations)
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     /**
      * Deposit money into the account.
      * 
-     * @param amount The amount to deposit
+     * @param amount        The amount to deposit
      * @param transactionId Unique transaction identifier for idempotency
-     * @param description Transaction description
+     * @param description   Transaction description
      */
     public void deposit(Money amount, String transactionId, String description) {
         // Validate business rules
         validateAccountActive();
         validatePositiveAmount(amount);
         validateSameCurrency(amount);
-        
+
         // Apply the event
         var event = MoneyDepositedEvent.create(
-            this.id,
-            amount,
-            transactionId,
-            description
-        );
+                this.id,
+                amount,
+                transactionId,
+                description);
         apply(event);
     }
-    
+
     /**
      * Withdraw money from the account.
      * 
-     * @param amount The amount to withdraw
+     * @param amount        The amount to withdraw
      * @param transactionId Unique transaction identifier for idempotency
-     * @param description Transaction description
+     * @param description   Transaction description
      */
     public void withdraw(Money amount, String transactionId, String description) {
         // Validate business rules
@@ -137,17 +133,16 @@ public class Account {
         validatePositiveAmount(amount);
         validateSameCurrency(amount);
         validateSufficientBalance(amount);
-        
+
         // Apply the event
         var event = MoneyWithdrawnEvent.create(
-            this.id,
-            amount,
-            transactionId,
-            description
-        );
+                this.id,
+                amount,
+                transactionId,
+                description);
         apply(event);
     }
-    
+
     /**
      * Close the account.
      * 
@@ -157,21 +152,20 @@ public class Account {
         if (status == AccountStatus.CLOSED) {
             throw new IllegalStateException("Account is already closed");
         }
-        
+
         if (!balance.isZero()) {
             throw new IllegalStateException(
-                "Cannot close account with non-zero balance: " + balance.toFormattedString()
-            );
+                    "Cannot close account with non-zero balance: " + balance.toFormattedString());
         }
-        
+
         var event = AccountClosedEvent.create(this.id, reason);
         apply(event);
     }
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // EVENT APPLICATION (State Mutation)
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     /**
      * Apply an event and track it as uncommitted.
      */
@@ -179,7 +173,7 @@ public class Account {
         applyEvent(event);
         uncommittedEvents.add(event);
     }
-    
+
     /**
      * Apply an event to mutate state.
      * This is called both when handling new events and when replaying history.
@@ -208,76 +202,75 @@ public class Account {
         }
         this.version++;
     }
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // INVARIANT VALIDATION
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     private void validateAccountActive() {
         if (status != AccountStatus.ACTIVE) {
             throw new AccountNotActiveException(id);
         }
     }
-    
+
     private void validatePositiveAmount(Money amount) {
         if (!amount.isPositive()) {
             throw new InvalidAmountException("Amount must be positive: " + amount);
         }
     }
-    
+
     private void validateSameCurrency(Money amount) {
         if (!amount.currency().equals(this.currency)) {
             throw new CurrencyMismatchException(
-                String.format("Expected %s but got %s", this.currency, amount.currency())
-            );
+                    String.format("Expected %s but got %s", this.currency, amount.currency()));
         }
     }
-    
+
     private void validateSufficientBalance(Money amount) {
         if (amount.isGreaterThan(balance)) {
             throw new InsufficientBalanceException(id, balance, amount);
         }
     }
-    
+
     // ═══════════════════════════════════════════════════════════════════════
     // GETTERS
     // ═══════════════════════════════════════════════════════════════════════
-    
+
     public AccountId getId() {
         return id;
     }
-    
+
     public String getOwnerId() {
         return ownerId;
     }
-    
+
     public Money getBalance() {
         return balance;
     }
-    
+
     public Currency getCurrency() {
         return currency;
     }
-    
+
     public AccountStatus getStatus() {
         return status;
     }
-    
+
     public String getAccountType() {
         return accountType;
     }
-    
+
     public long getVersion() {
         return version;
     }
-    
+
     /**
      * Get uncommitted events (for persistence).
      */
     public List<DomainEvent> getUncommittedEvents() {
         return Collections.unmodifiableList(uncommittedEvents);
     }
-    
+
     /**
      * Clear uncommitted events after successful persistence.
      */

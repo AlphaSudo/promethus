@@ -6,7 +6,6 @@ import com.prometheus.account.domain.model.AccountId;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Repository interface for Event Store operations.
@@ -15,7 +14,7 @@ import java.util.Optional;
  * The actual implementation is in infrastructure layer.
  */
 public interface EventStoreRepository {
-    
+
     /**
      * Save an aggregate's uncommitted events to the event store.
      * 
@@ -23,7 +22,7 @@ public interface EventStoreRepository {
      * @throws ConcurrentModificationException if optimistic lock fails
      */
     void save(Account account);
-    
+
     /**
      * Load an account by replaying all its events.
      * 
@@ -32,7 +31,7 @@ public interface EventStoreRepository {
      * @throws AccountNotFoundException if no events exist for this account
      */
     Account load(AccountId accountId);
-    
+
     /**
      * Check if an account exists.
      * 
@@ -40,16 +39,16 @@ public interface EventStoreRepository {
      * @return true if events exist for this account
      */
     boolean exists(AccountId accountId);
-    
+
     /**
      * Load events up to a specific point in time (time travel query).
      * 
      * @param accountId The account identifier
-     * @param until Load events that occurred before this time
+     * @param until     Load events that occurred before this time
      * @return List of events in order
      */
     List<DomainEvent> loadEventsUntil(AccountId accountId, Instant until);
-    
+
     /**
      * Get the current version of an aggregate.
      * 
