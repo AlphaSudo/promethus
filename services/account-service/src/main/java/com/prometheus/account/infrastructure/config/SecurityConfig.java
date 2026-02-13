@@ -17,10 +17,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.beans.factory.annotation.Value;
 import java.util.Collection;
-import java.util.Collections;
+
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Security configuration for OAuth2 JWT authentication with Casdoor.
