@@ -84,7 +84,7 @@ watch_file('k8s/')
 # No Docker Daemon or Registry needed!
 custom_build(
     'account-service:latest',
-    command='cd services/account-service && gradlew jibBuildTar "-Djib.to.image=account-service:latest" && wsl -d Ubuntu -u root k3s ctr -n k8s.io images import "/mnt/c/Java Developer/promethus/services/account-service/build/jib-image.tar"',
+    command='cd services/account-service && gradlew jibBuildTar -Djib.to.image=account-service:latest && wsl -d Ubuntu -u root k3s ctr -n k8s.io images import \"/mnt/c/Java Developer/promethus/services/account-service/build/jib-image.tar\"',
     deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
     skips_local_docker=True,
     live_update=[
