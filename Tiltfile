@@ -39,11 +39,11 @@ k8s_resource(
     resource_deps=[]
 )
 
-# Keycloak - Identity (scaled to 0 by default due to RAM)
+# Casdoor - Identity & Access Management (lightweight, ~128MB)
 k8s_resource(
-    'keycloak',
+    'casdoor',
     labels=['infrastructure'],
-    port_forwards=['8081:8080'],
+    port_forwards=['8000:8000'],
     resource_deps=['postgres']
 )
 
@@ -60,7 +60,7 @@ echo "╠═══════════════════════�
 echo "║  Tilt UI:     http://localhost:10350                         ║"
 echo "║  PostgreSQL:  localhost:15432 (user: prometheus)             ║"
 echo "║  Redis:       localhost:6379                                 ║"
-echo "║  Keycloak:    http://localhost:8081 (admin/admin123)         ║"
+echo "║  Casdoor:     http://localhost:8000 (admin/123)              ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 ''',
     labels=['links'],

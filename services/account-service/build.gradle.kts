@@ -27,7 +27,7 @@ dependencies {
     // Redis
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     
-    // Security (OAuth2 Resource Server for Keycloak)
+    // Security (OAuth2 Resource Server for Casdoor OIDC)
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     

@@ -16,12 +16,13 @@ spring:
     hibernate:
       ddl-auto: none
 
-  # Disable OAuth2 JWT auto-configuration for tests
+  # Disable Casdoor OIDC JWT auto-configuration for tests
   security:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: https://localhost/test-realm
+          issuer-uri: https://localhost/test-casdoor
+          jwk-set-uri: https://localhost/test-casdoor/.well-known/jwks
 
 logging:
   level:

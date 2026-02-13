@@ -22,7 +22,7 @@ import java.time.Instant;
 /**
  * REST Controller for Account operations.
  * 
- * All endpoints require JWT authentication via Keycloak.
+ * All endpoints require JWT authentication via Casdoor.
  */
 @RestController
 @RequestMapping("/api/v1/accounts")

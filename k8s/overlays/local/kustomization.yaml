@@ -8,10 +8,7 @@ namespace: prometheus
 resources:
   - ../../base/postgres
   - ../../base/redis
-  - ../../base/keycloak
+  - ../../base/casdoor
   - ../../base/account-service
 
   - postgres-secret.yaml
-  - keycloak-secret.yaml
-
-

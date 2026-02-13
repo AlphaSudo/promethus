@@ -55,13 +55,14 @@ spring:
       timeout: 2000ms
   
   # ─────────────────────────────────────────────────────────────────────────
-  # SECURITY (Keycloak OAuth2)
+  # SECURITY (Casdoor OIDC)
   # ─────────────────────────────────────────────────────────────────────────
   security:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/prometheus}
+          issuer-uri: ${CASDOOR_ISSUER_URI:http://localhost:8000}
+          jwk-set-uri: ${CASDOOR_JWK_SET_URI:http://localhost:8000/.well-known/jwks}
           
     # ─────────────────────────────────────────────────────────────────────────
     # CORS

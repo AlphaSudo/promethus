@@ -42,12 +42,21 @@ spec:
           value: prometheus
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
+        args:
+        - -c
+        - tcp_keepalives_idle=60
+        - -c
+        - tcp_keepalives_interval=10
+        - -c
+        - tcp_keepalives_count=6
+        - -c
+        - idle_in_transaction_session_timeout=0
         resources:
           requests:
             memory: "512Mi"
             cpu: "250m"
           limits:
-            memory: "1536Mi"
+            memory: "1Gi"
             cpu: "1000m"
         volumeMounts:
         - name: postgres-data

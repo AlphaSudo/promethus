@@ -11,16 +11,17 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Security configuration for OAuth2 JWT authentication with Keycloak.
+ * Security configuration for OAuth2 JWT authentication with Casdoor.
  * 
  * Features:
- * - JWT token validation
- * - Role extraction from Keycloak tokens
+ * - JWT token validation via Casdoor OIDC
+ * - Role extraction from Casdoor tokens
  * - Stateless sessions (no JSESSIONID)
  * - Method-level security with @PreAuthorize
  */
@@ -87,30 +88,60 @@ public class SecurityConfig {
     /**
      * Convert JWT to Spring Security authorities.
      * 
-     * Keycloak stores roles in: token.realm_access.roles
+     * Casdoor stores roles in multiple possible locations:
+     * 1. token.roles[] - array of role objects with "name" field
+     * 2. token.groups[] - array of group names
+     * 3. token.tag - single role string
+     * 
+     * This converter extracts roles from all available sources.
      */
     private JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
 
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            // Extract realm roles from Keycloak token
-            Map<String, Object> realmAccess = jwt.getClaim("realm_access");
+            List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
 
-            if (realmAccess == null) {
-                return List.of();
+            // 1. Extract from "roles" claim (Casdoor role objects)
+            Object rolesObj = jwt.getClaim("roles");
+            if (rolesObj instanceof Collection<?> roles) {
+                for (Object role : roles) {
+                    if (role instanceof Map<?, ?> roleMap) {
+                        Object roleName = roleMap.get("name");
+                        if (roleName != null) {
+                            authorities.add(new SimpleGrantedAuthority(
+                                    "ROLE_" + roleName.toString().toUpperCase()));
+                        }
+                    } else if (role instanceof String roleName) {
+                        authorities.add(new SimpleGrantedAuthority(
+                                "ROLE_" + roleName.toUpperCase()));
+                    }
+                }
             }
 
-            @SuppressWarnings("unchecked")
-            Collection<String> roles = (Collection<String>) realmAccess.get("roles");
-
-            if (roles == null) {
-                return List.of();
+            // 2. Extract from "groups" claim (Casdoor group names)
+            Object groupsObj = jwt.getClaim("groups");
+            if (groupsObj instanceof Collection<?> groups) {
+                for (Object group : groups) {
+                    if (group instanceof String groupName) {
+                        authorities.add(new SimpleGrantedAuthority(
+                                "ROLE_" + groupName.toUpperCase()));
+                    }
+                }
             }
 
-            // Convert to Spring Security authorities (ROLE_ prefix)
-            return roles.stream()
-                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
-                    .collect(Collectors.toList());
+            // 3. Extract from "tag" claim (single role fallback)
+            String tag = jwt.getClaim("tag");
+            if (tag != null && !tag.isBlank()) {
+                authorities.add(new SimpleGrantedAuthority(
+                        "ROLE_" + tag.toUpperCase()));
+            }
+
+            // 4. Fallback: if no roles found, assign default USER role
+            if (authorities.isEmpty()) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+            }
+
+            return authorities;
         });
 
         return converter;

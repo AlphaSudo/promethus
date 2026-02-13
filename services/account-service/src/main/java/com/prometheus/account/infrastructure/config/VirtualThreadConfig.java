@@ -21,7 +21,7 @@ import java.util.concurrent.Executors;
  * Benefits for Banking Platform:
  * - Database queries: Each query blocks its virtual thread, not platform thread
  * - Redis cache: High-throughput with simple blocking code
- * - Keycloak integration: Token validation doesn't block other requests
+ * - Casdoor integration: Token validation doesn't block other requests
  * - Event sourcing: Event loading/saving is naturally I/O-bound
  * - Handle 10,000+ concurrent requests with minimal platform threads
  */

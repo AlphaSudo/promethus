@@ -1,0 +1,17 @@
+# k8s/base/casdoor/service.yaml
+# Casdoor Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: casdoor
+  namespace: prometheus
+  labels:
+    app: casdoor
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8000
+    targetPort: 8000
+    name: http
+  selector:
+    app: casdoor

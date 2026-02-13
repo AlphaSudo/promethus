@@ -1,0 +1,95 @@
+# k8s/base/casdoor/deployment.yaml
+# Casdoor IAM Deployment for Prometheus banking platform (Identity/Auth)
+# Replaces Keycloak - much lighter on resources (~128MB vs ~768MB)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: casdoor
+  namespace: prometheus
+  labels:
+    app: casdoor
+    app.kubernetes.io/name: casdoor
+    app.kubernetes.io/component: identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: casdoor
+  template:
+    metadata:
+      labels:
+        app: casdoor
+        app.kubernetes.io/name: casdoor
+    spec:
+      initContainers:
+      # Create the casdoor database if it doesn't exist
+      - name: init-db
+        image: postgres:16-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER"; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
+          echo "SELECT 'CREATE DATABASE casdoor' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'casdoor')\gexec" | \
+            PGPASSWORD="$POSTGRES_PASSWORD" psql -h postgres -p 5432 -U "$POSTGRES_USER" -d postgres
+          echo "Casdoor database ensured."
+        env:
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+      containers:
+      - name: casdoor
+        image: casbin/casdoor:latest
+        ports:
+        - containerPort: 8000
+          name: http
+        env:
+        - name: RUNNING_IN_DOCKER
+          value: "true"
+        - name: driverName
+          value: "postgres"
+        - name: dataSourceName
+          value: "user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) host=postgres port=5432 sslmode=disable dbname=casdoor"
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
