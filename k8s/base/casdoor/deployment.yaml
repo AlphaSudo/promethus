@@ -1,6 +1,4 @@
 # k8s/base/casdoor/deployment.yaml
-# Casdoor IAM Deployment for Prometheus banking platform (Identity/Auth)
-# Replaces Keycloak - much lighter on resources (~128MB vs ~768MB)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,8 +6,6 @@ metadata:
   namespace: prometheus
   labels:
     app: casdoor
-    app.kubernetes.io/name: casdoor
-    app.kubernetes.io/component: identity
 spec:
   replicas: 1
   selector:
@@ -19,10 +15,8 @@ spec:
     metadata:
       labels:
         app: casdoor
-        app.kubernetes.io/name: casdoor
     spec:
       initContainers:
-      # Create the casdoor database if it doesn't exist
       - name: init-db
         image: postgres:16-alpine
         command:
@@ -35,7 +29,6 @@ spec:
           done
           echo "SELECT 'CREATE DATABASE casdoor' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'casdoor')\gexec" | \
             PGPASSWORD="$POSTGRES_PASSWORD" psql -h postgres -p 5432 -U "$POSTGRES_USER" -d postgres
-          echo "Casdoor database ensured."
         env:
         - name: POSTGRES_USER
           valueFrom:
@@ -81,15 +74,11 @@ spec:
           httpGet:
             path: /api/health
             port: 8000
-          initialDelaySeconds: 15
+          initialDelaySeconds: 30
           periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /api/health
             port: 8000
-          initialDelaySeconds: 30
+          initialDelaySeconds: 60
           periodSeconds: 30
-          timeoutSeconds: 5
-          failureThreshold: 3

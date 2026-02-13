@@ -88,7 +88,8 @@ custom_build(
         ./gradlew jibBuildTar
         k3d image import build/jib-image.tar -c k3d-prometheus-local
     ''',
-    deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
+    dependencies=['services/account-service/src', 'services/account-service/build.gradle.kts'],
+    skips_local_docker=True,
     live_update=[
         sync('./services/account-service/src', '/app/src'),
         run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
