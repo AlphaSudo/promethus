@@ -85,10 +85,10 @@ custom_build(
     'account-service',
     command='''
         cd services/account-service
-        ./gradlew jibBuildTar
+        ./gradlew jibBuildTar -Djib.to.image=$EXPECTED_REF
         k3d image import build/jib-image.tar -c k3d-prometheus-local
     ''',
-    dependencies=['services/account-service/src', 'services/account-service/build.gradle.kts'],
+    deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
     skips_local_docker=True,
     live_update=[
         sync('./services/account-service/src', '/app/src'),
