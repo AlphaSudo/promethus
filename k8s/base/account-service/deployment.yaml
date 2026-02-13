@@ -28,9 +28,9 @@ spec:
             - name: APP_REDIS_PORT
               value: "6379"
             - name: CASDOOR_ISSUER_URI
-              value: "http://casdoor:8000"
+              value: "http://localhost:8000"
             - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI
-              value: "http://casdoor:8000"
+              value: "http://localhost:8000"
             - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
               value: "http://casdoor:8000/.well-known/jwks"
             - name: CORS_ALLOWED_ORIGINS
