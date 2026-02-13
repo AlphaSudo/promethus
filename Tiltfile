@@ -11,7 +11,8 @@
 # ═══════════════════════════════════════════════════════════════════════════
 
 # Use local k3d registry
-default_registry('localhost:5111')
+# No registry needed for direct K3s import
+# default_registry('localhost:5111')
 
 # Allow k8s context (k3d cluster)
 allow_k8s_contexts(['k3d-prometheus-local', 'default'])
@@ -82,12 +83,8 @@ watch_file('k8s/')
 # Bulletproof path: Jib Build Tar -> K3d Image Import
 # No Docker Daemon or Registry needed!
 custom_build(
-    'account-service',
-    command='''
-        cd services/account-service
-        ./gradlew jibBuildTar -Djib.to.image=$EXPECTED_REF
-        wsl -d Ubuntu sudo k3s ctr images import "/mnt/c/Java Developer/promethus/services/account-service/build/jib-image.tar"
-    ''',
+    'account-service:latest',
+    command='''cd services/account-service && ./gradlew jibBuildTar && wsl -d Ubuntu sudo k3s ctr images import "/mnt/c/Java Developer/promethus/services/account-service/build/jib-image.tar"''',
     deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
     skips_local_docker=True,
     live_update=[
