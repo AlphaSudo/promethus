@@ -44,7 +44,7 @@ k8s_resource(
 k8s_resource(
     'casdoor',
     labels=['infrastructure'],
-    port_forwards=['8000:8000'],
+    port_forwards=['8000:8000', '7001:8000'],
     resource_deps=['postgres']
 )
 
