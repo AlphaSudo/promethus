@@ -86,7 +86,7 @@ custom_build(
     command='''
         cd services/account-service
         ./gradlew jibBuildTar -Djib.to.image=$EXPECTED_REF
-        k3d image import build/jib-image.tar -c k3d-prometheus-local
+        wsl -d Ubuntu sudo k3s ctr images import /mnt/c/Java\ Developer/promethus/services/account-service/build/jib-image.tar
     ''',
     deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
     skips_local_docker=True,
