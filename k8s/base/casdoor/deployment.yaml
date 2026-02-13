@@ -56,10 +56,6 @@ spec:
         env:
         - name: RUNNING_IN_DOCKER
           value: "true"
-        - name: driverName
-          value: "postgres"
-        - name: dataSourceName
-          value: "user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) host=postgres port=5432 sslmode=disable dbname=casdoor"
         - name: POSTGRES_USER
           valueFrom:
             secretKeyRef:
@@ -70,6 +66,10 @@ spec:
             secretKeyRef:
               name: postgres-credentials
               key: password
+        - name: driverName
+          value: "postgres"
+        - name: dataSourceName
+          value: "user=$(POSTGRES_USER) password=$(POSTGRES_PASSWORD) host=postgres port=5432 sslmode=disable dbname=casdoor"
         resources:
           requests:
             memory: "128Mi"
