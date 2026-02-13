@@ -44,11 +44,11 @@ spec:
           value: /var/lib/postgresql/data/pgdata
         resources:
           requests:
-            memory: "256Mi"
-            cpu: "100m"
+            memory: "512Mi"
+            cpu: "250m"
           limits:
-            memory: "1Gi"
-            cpu: "500m"
+            memory: "1536Mi"
+            cpu: "1000m"
         volumeMounts:
         - name: postgres-data
           mountPath: /var/lib/postgresql/data
@@ -59,7 +59,8 @@ spec:
             - -U
             - prometheus
           initialDelaySeconds: 30
-          periodSeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 5
         readinessProbe:
           exec:
             command:
@@ -67,7 +68,8 @@ spec:
             - -U
             - prometheus
           initialDelaySeconds: 5
-          periodSeconds: 5
+          periodSeconds: 15
+          timeoutSeconds: 5
   volumeClaimTemplates:
   - metadata:
       name: postgres-data

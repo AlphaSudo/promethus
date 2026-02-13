@@ -17,9 +17,9 @@ spring:
   # DATABASE (PostgreSQL)
   # ─────────────────────────────────────────────────────────────────────────
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:15432}/${DB_NAME:prometheus}
-    username: ${DB_USER:prometheus}
-    password: ${DB_PASSWORD:local-dev-password-123}
+    url: jdbc:postgresql://${APP_DB_HOST:localhost}:${APP_DB_PORT:15432}/${APP_DB_NAME:prometheus}
+    username: ${APP_DB_USER:prometheus}
+    password: ${APP_DB_PASSWORD:local-dev-password-123}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
@@ -50,8 +50,8 @@ spring:
   # ─────────────────────────────────────────────────────────────────────────
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${APP_REDIS_HOST:localhost}
+      port: ${APP_REDIS_PORT:6379}
       timeout: 2000ms
   
   # ─────────────────────────────────────────────────────────────────────────

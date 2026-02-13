@@ -9,6 +9,8 @@ resources:
   - ../../base/postgres
   - ../../base/redis
   - ../../base/keycloak
+  - ../../base/account-service
+
   - postgres-secret.yaml
   - keycloak-secret.yaml
 

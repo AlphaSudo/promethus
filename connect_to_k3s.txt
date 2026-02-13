@@ -1,0 +1,14 @@
+# Powershell Commands to Connect Windows to K3s
+# Run these in your Windows PowerShell terminal
+
+# 1. Backup your existing kubeconfig (if you have one)
+if (Test-Path "$env:USERPROFILE\.kube\config") { cp "$env:USERPROFILE\.kube\config" "$env:USERPROFILE\.kube\config.bak" }
+
+# 2. Copy the config file from Ubuntu (WSL) to Windows
+wsl -d Ubuntu -- sudo cat /etc/rancher/k3s/k3s.yaml > "$env:USERPROFILE\.kube\config"
+
+# 3. Update the server address (WSL listens on localhost, not 127.0.0.1 for Windows)
+(Get-Content "$env:USERPROFILE\.kube\config").Replace('127.0.0.1', 'localhost') | Set-Content "$env:USERPROFILE\.kube\config"
+
+# 4. Verify Connection
+kubectl get nodes

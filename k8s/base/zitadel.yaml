@@ -1,0 +1,102 @@
+# k8s/base/zitadel.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: zitadel
+  namespace: prometheus
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zitadel
+  namespace: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zitadel
+  template:
+    metadata:
+      labels:
+        app: zitadel
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: zitadel
+      containers:
+      - name: zitadel
+        image: ghcr.io/zitadel/zitadel:latest
+        args:
+        - start-from-init
+        - --masterkey
+        - "MasterkeyNeedsToHave32Characters" # Change this for production!
+        - --tlsMode
+        - "disabled"
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: ZITADEL_DATABASE_POSTGRES_HOST
+          value: "postgres"
+        - name: ZITADEL_DATABASE_POSTGRES_PORT
+          value: "5432"
+        - name: ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        - name: ZITADEL_DATABASE_POSTGRES_USER_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: ZITADEL_DATABASE_POSTGRES_USER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        - name: ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE
+          value: "disable"
+        - name: ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE
+          value: "disable"
+        - name: ZITADEL_DATABASE_POSTGRES_DATABASE
+          value: "zitadel"
+        - name: ZITADEL_DATABASE_POSTGRES_SCHEMA
+          value: "public"
+        - name: ZITADEL_EXTERNALDOMAIN
+          value: "localhost"
+        - name: ZITADEL_EXTERNALPORT
+          value: "8180"
+        - name: ZITADEL_EXTERNALSECURE
+          value: "false"
+        - name: ZITADEL_HTTP_INSECURE
+          value: "true"
+        - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME
+          value: "admin"
+        - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD
+          value: "Password123!"
+        resources:
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zitadel
+  namespace: prometheus
+spec:
+  selector:
+    app: zitadel
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+  type: ClusterIP

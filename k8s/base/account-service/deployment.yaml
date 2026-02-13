@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: account-service
+  template:
+    metadata:
+      labels:
+        app: account-service
+    spec:
+      containers:
+        - name: account-service
+          image: account-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_DB_HOST
+              value: "postgres"
+            - name: APP_DB_PORT
+              value: "5432"
+            - name: APP_REDIS_HOST
+              value: "redis"
+            - name: APP_REDIS_PORT
+              value: "6379"
+            - name: KEYCLOAK_ISSUER_URI
+              value: "http://localhost:8180/realms/prometheus"
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
+              value: "http://keycloak:8080/realms/prometheus/protocol/openid-connect/certs"
+            - name: CORS_ALLOWED_ORIGINS
+              value: "*"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"

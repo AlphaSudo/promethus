@@ -1,0 +1,92 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from 'react-oidc-context';
+import { Toaster, toast } from 'sonner';
+import { useEffect } from 'react';
+
+import { DashboardLayout } from './components/layout/DashboardLayout';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { Home } from './pages/Home';
+import { Transactions } from './pages/Transactions';
+import { Transfer } from './pages/Transfer';
+import { Settings } from './pages/Settings';
+
+import { oidcConfig } from './lib/auth';
+import { setAuthToken, registerErrorHandler } from './lib/api';
+
+// Create a client
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 5, // 5 minutes
+    },
+  },
+});
+
+function AuthHandler({ children }: { children: React.ReactNode }) {
+  const auth = useAuth();
+
+  useEffect(() => {
+    // Sync token with API client
+    if (auth.isAuthenticated && auth.user?.access_token) {
+      setAuthToken(auth.user.access_token);
+    } else {
+      setAuthToken(null);
+    }
+  }, [auth.isAuthenticated, auth.user]);
+
+  useEffect(() => {
+    // Register global error handler
+    registerErrorHandler((msg) => {
+      toast.error('System Error', {
+        description: msg,
+        duration: 5000,
+        style: { background: '#121225', color: '#ff4d4d', borderColor: '#ff4d4d' }
+      });
+    });
+  }, []);
+
+  return <>{children}</>;
+}
+
+function App() {
+  return (
+    <AuthProvider {...oidcConfig}>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthHandler>
+            <Toaster position="top-right" theme="dark" richColors />
+            <Routes>
+              <Route element={<DashboardLayout />}>
+                <Route path="/" element={
+                  <ProtectedRoute>
+                    <Home />
+                  </ProtectedRoute>
+                } />
+                <Route path="/transactions" element={
+                  <ProtectedRoute>
+                    <Transactions />
+                  </ProtectedRoute>
+                } />
+                <Route path="/transfer" element={
+                  <ProtectedRoute>
+                    <Transfer />
+                  </ProtectedRoute>
+                } />
+                <Route path="/settings" element={
+                  <ProtectedRoute>
+                    <Settings />
+                  </ProtectedRoute>
+                } />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AuthHandler>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </AuthProvider>
+  );
+}
+
+export default App;
