@@ -70,7 +70,7 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 
 jib {
     from {
-        image = "eclipse-temurin:21-jre-alpine"
+        image = "public.ecr.aws/amazoncorretto/amazoncorretto:21-al2023-headless"
     }
     to {
         image = "account-service:latest"
