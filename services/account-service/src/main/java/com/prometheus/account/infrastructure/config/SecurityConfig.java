@@ -11,6 +11,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -56,12 +59,25 @@ public class SecurityConfig {
 
                 // OAuth2 Resource Server (JWT)
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                        .jwt(jwt -> jwt
+                                .decoder(jwtDecoder(null))
+                                .jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
                 // Enable CORS
                 .cors(org.springframework.security.config.Customizer.withDefaults());
 
         return http.build();
+    }
+
+    @Bean
+    public JwtDecoder jwtDecoder(@Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri) {
+        log.info("Creating JwtDecoder with JWK Set URI: {}", jwkSetUri);
+        // We use NimbusJwtDecoder.withJwkSetUri() which by default does NOT enforce
+        // issuer validation
+        // unless we explicitly call .issuerUri(). This is perfect for local dev where
+        // the issuer might be 'localhost:8000' but the pod needs to fetch keys from
+        // 'casdoor:8000'.
+        return NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
     }
 
     @Bean
