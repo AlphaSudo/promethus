@@ -2,6 +2,7 @@ plugins {
     java
     id("org.springframework.boot") version "3.2.3"
     id("io.spring.dependency-management") version "1.1.4"
+    id("com.google.cloud.tools.jib") version "3.4.1"
 }
 
 group = "com.prometheus"
@@ -65,4 +66,21 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     jvmArgs = listOf(
         "-Dspring.threads.virtual.enabled=true"
     )
+}
+
+jib {
+    from {
+        image = "eclipse-temurin:21-jre-alpine"
+    }
+    to {
+        image = "account-service:latest"
+    }
+    outputPaths {
+        tar = "build/jib-image.tar"
+    }
+    container {
+        mainClass = "com.prometheus.account.AccountServiceApplication"
+        ports = listOf("8080")
+        jvmFlags = listOf("-Dspring.threads.virtual.enabled=true")
+    }
 }

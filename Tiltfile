@@ -14,7 +14,7 @@
 default_registry('localhost:5111')
 
 # Allow k8s context (k3d cluster)
-allow_k8s_contexts('k3d-prometheus-local')
+allow_k8s_contexts(['k3d-prometheus-local', 'default'])
 
 # ═══════════════════════════════════════════════════════════════════════════
 # INFRASTRUCTURE (Week 2 - already deployed)
@@ -75,25 +75,29 @@ echo "╚═══════════════════════�
 watch_file('k8s/')
 
 # ═══════════════════════════════════════════════════════════════════════════
-# APPLICATION SERVICES (uncomment when services are created)
+# APPLICATION SERVICES
 # ═══════════════════════════════════════════════════════════════════════════
 
-# Example: Account Service (Java 21 + Spring Boot)
-# 
-# docker_build(
-#     'prometheus/account-service',
-#     context='./services/account-service',
-#     dockerfile='./services/account-service/Dockerfile.dev',
-#     live_update=[
-#         sync('./services/account-service/src', '/app/src'),
-#         run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
-#     ],
-#     ignore=['build/', '.gradle/', '*.class']
-# )
-# 
-# k8s_resource(
-#     'account-service',
-#     port_forwards=['8082:8080'],
-#     labels=['app'],
-#     resource_deps=['postgres', 'redis']
-# )
+# Account Service (Java 21 + Spring Boot)
+# Bulletproof path: Jib Build Tar -> K3d Image Import
+# No Docker Daemon or Registry needed!
+custom_build(
+    'account-service',
+    command='''
+        cd services/account-service
+        ./gradlew jibBuildTar
+        k3d image import build/jib-image.tar -c k3d-prometheus-local
+    ''',
+    deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
+    live_update=[
+        sync('./services/account-service/src', '/app/src'),
+        run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
+    ]
+)
+
+k8s_resource(
+    'account-service',
+    port_forwards=['8082:8080'],
+    labels=['app'],
+    resource_deps=['postgres', 'redis', 'casdoor']
+)
