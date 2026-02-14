@@ -32,11 +32,20 @@ import java.util.List;
  * version)
  * - JSON serialization for event data
  * - Efficient querying by aggregate ID
+ * - Snapshot support: periodically saves aggregate state to avoid replaying
+ * all events from the beginning. Snapshots are created every N events.
  */
 @Repository
 public class JdbcEventStoreRepository implements EventStoreRepository {
 
     private static final Logger log = LoggerFactory.getLogger(JdbcEventStoreRepository.class);
+
+    /**
+     * Create a snapshot every SNAPSHOT_THRESHOLD events.
+     * This means for an account with 150 events, the snapshot at version 100
+     * is loaded first, then only events 101-150 are replayed.
+     */
+    private static final int SNAPSHOT_THRESHOLD = 50;
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -72,34 +81,48 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
         account.clearUncommittedEvents();
         log.info("Saved {} events for account {}, new version: {}",
                 events.size(), account.getId(), account.getVersion());
-    }
 
-    private void insertEvent(DomainEvent event, long sequenceVersion) {
-        String sql = """
-                INSERT INTO events
-                (event_id, aggregate_id, aggregate_type, event_type, event_data, version, occurred_at)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)
-                """;
-
-        try {
-            String eventData = objectMapper.writeValueAsString(event);
-
-            jdbc.update(sql,
-                    event.eventId(),
-                    event.aggregateId(),
-                    "Account",
-                    event.eventType(),
-                    eventData,
-                    sequenceVersion,
-                    Timestamp.from(event.occurredAt()));
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("Failed to serialize event: " + event.eventType(), e);
+        // ── Snapshot: create if we crossed a threshold boundary ──────────
+        if (account.getVersion() % SNAPSHOT_THRESHOLD == 0) {
+            saveSnapshot(account);
         }
     }
 
+    /**
+     * Load an account using snapshot + incremental events.
+     * 
+     * 1. Try to load the latest snapshot for this account
+     * 2. If snapshot exists, replay only events AFTER the snapshot version
+     * 3. If no snapshot, replay all events from scratch
+     */
     @Override
     @Transactional(readOnly = true)
     public Account load(AccountId accountId) {
+        // Try snapshot-accelerated loading
+        SnapshotData snapshot = loadLatestSnapshot(accountId);
+
+        if (snapshot != null) {
+            // Load only events after the snapshot version
+            List<DomainEvent> recentEvents = loadEventsAfterVersion(accountId, snapshot.version());
+
+            log.debug("Loading account {} from snapshot v{} + {} recent events",
+                    accountId, snapshot.version(), recentEvents.size());
+
+            try {
+                Account account = objectMapper.readValue(snapshot.data(), Account.class);
+                // Replay events that happened after the snapshot
+                for (DomainEvent event : recentEvents) {
+                    account.replayEvent(event);
+                }
+                return account;
+            } catch (JsonProcessingException e) {
+                log.warn("Failed to deserialize snapshot for account {}, falling back to full replay",
+                        accountId, e);
+                // Fall through to full replay
+            }
+        }
+
+        // Full replay (no snapshot or snapshot failed)
         List<DomainEvent> events = loadAllEvents(accountId);
 
         if (events.isEmpty()) {
@@ -199,6 +222,90 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
 
         List<String> results = jdbc.queryForList(sql, String.class, ownerId);
         return results.isEmpty() ? null : results.get(0);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SNAPSHOT SUPPORT
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private void saveSnapshot(Account account) {
+        try {
+            String snapshotData = objectMapper.writeValueAsString(account);
+
+            String sql = """
+                    INSERT INTO snapshots (aggregate_id, aggregate_type, snapshot_data, version)
+                    VALUES (?::uuid, 'Account', ?::jsonb, ?)
+                    ON CONFLICT (aggregate_id, aggregate_type)
+                    DO UPDATE SET snapshot_data = EXCLUDED.snapshot_data,
+                                  version = EXCLUDED.version,
+                                  created_at = NOW()
+                    """;
+
+            jdbc.update(sql, account.getId().value(), snapshotData, account.getVersion());
+            log.info("Saved snapshot for account {} at version {}", account.getId(), account.getVersion());
+
+        } catch (JsonProcessingException e) {
+            // Snapshots are an optimization — don't fail the transaction
+            log.warn("Failed to save snapshot for account {}: {}", account.getId(), e.getMessage());
+        }
+    }
+
+    private SnapshotData loadLatestSnapshot(AccountId accountId) {
+        String sql = """
+                SELECT snapshot_data::text, version
+                FROM snapshots
+                WHERE aggregate_id = ? AND aggregate_type = 'Account'
+                """;
+
+        var results = jdbc.query(sql,
+                (rs, rowNum) -> new SnapshotData(rs.getString("snapshot_data"), rs.getLong("version")),
+                accountId.value());
+
+        return results.isEmpty() ? null : results.get(0);
+    }
+
+    private List<DomainEvent> loadEventsAfterVersion(AccountId accountId, long version) {
+        String sql = """
+                SELECT event_id, aggregate_id, event_type, event_data, version, occurred_at
+                FROM events
+                WHERE aggregate_id = ? AND aggregate_type = 'Account' AND version > ?
+                ORDER BY version ASC
+                """;
+
+        return jdbc.query(sql, new EventRowMapper(), accountId.value(), version);
+    }
+
+    /**
+     * Internal record to hold snapshot data.
+     */
+    private record SnapshotData(String data, long version) {
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // EVENT DESERIALIZATION
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private void insertEvent(DomainEvent event, long sequenceVersion) {
+        String sql = """
+                INSERT INTO events
+                (event_id, aggregate_id, aggregate_type, event_type, event_data, version, occurred_at)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)
+                """;
+
+        try {
+            String eventData = objectMapper.writeValueAsString(event);
+
+            jdbc.update(sql,
+                    event.eventId(),
+                    event.aggregateId(),
+                    "Account",
+                    event.eventType(),
+                    eventData,
+                    sequenceVersion,
+                    Timestamp.from(event.occurredAt()));
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to serialize event: " + event.eventType(), e);
+        }
     }
 
     /**

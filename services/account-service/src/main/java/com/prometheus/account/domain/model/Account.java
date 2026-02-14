@@ -1,5 +1,8 @@
 package com.prometheus.account.domain.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.prometheus.account.domain.event.*;
 import com.prometheus.account.domain.exception.*;
 
@@ -34,10 +37,32 @@ public class Account {
     private long version;
 
     // Uncommitted events waiting to be persisted
+    @JsonIgnore
     private final List<DomainEvent> uncommittedEvents = new ArrayList<>();
 
-    // Private constructor - use factory methods
+    // Private no-arg constructor for factory methods
     private Account() {
+    }
+
+    /**
+     * Jackson constructor for snapshot deserialization.
+     */
+    @JsonCreator
+    public Account(
+            @JsonProperty("id") AccountId id,
+            @JsonProperty("ownerId") String ownerId,
+            @JsonProperty("balance") Money balance,
+            @JsonProperty("currency") Currency currency,
+            @JsonProperty("status") AccountStatus status,
+            @JsonProperty("accountType") String accountType,
+            @JsonProperty("version") long version) {
+        this.id = id;
+        this.ownerId = ownerId;
+        this.balance = balance;
+        this.currency = currency;
+        this.status = status;
+        this.accountType = accountType;
+        this.version = version;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -289,5 +314,13 @@ public class Account {
      */
     public void clearUncommittedEvents() {
         uncommittedEvents.clear();
+    }
+
+    /**
+     * Replay a historical event (used for post-snapshot event application).
+     * Unlike apply(), this does NOT add the event to the uncommitted list.
+     */
+    public void replayEvent(DomainEvent event) {
+        applyEvent(event);
     }
 }

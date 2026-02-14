@@ -14,9 +14,13 @@ export const api = axios.create({
     headers: {
         'Content-Type': 'application/json',
     },
+    // Request size limit on the client side (2MB, matching backend)
+    maxContentLength: 2 * 1024 * 1024,
+    maxBodyLength: 2 * 1024 * 1024,
 });
 
 let errorHandler: ((msg: string) => void) | null = null;
+let tokenRefresher: (() => Promise<string | null>) | null = null;
 
 export const setAuthToken = (token: string | null) => {
     if (token) {
@@ -30,15 +34,62 @@ export const registerErrorHandler = (handler: (msg: string) => void) => {
     errorHandler = handler;
 };
 
-// Add response interceptor for error handling
+/**
+ * Register a token refresh function (called by AuthHandler).
+ * Used to silently refresh expired tokens on 401 responses.
+ */
+export const registerTokenRefresher = (refresher: () => Promise<string | null>) => {
+    tokenRefresher = refresher;
+};
+
+// Track retry to avoid infinite loops
+let isRefreshing = false;
+
+// Add response interceptor for error handling + token refresh
 api.interceptors.response.use(
     (response) => response,
-    (error) => {
-        const message = error.response?.data?.message || error.message || 'Unknown Error';
+    async (error) => {
+        const originalRequest = error.config;
+
+        // ── Token Refresh on 401 ────────────────────────────────────
+        // If the token expired, silently refresh and retry the request once.
+        if (error.response?.status === 401 && !originalRequest._retry && tokenRefresher) {
+            originalRequest._retry = true;
+
+            if (!isRefreshing) {
+                isRefreshing = true;
+                try {
+                    const newToken = await tokenRefresher();
+                    if (newToken) {
+                        setAuthToken(newToken);
+                        originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
+                        return api(originalRequest);
+                    }
+                } catch (refreshErr) {
+                    console.error('Token refresh failed:', refreshErr);
+                } finally {
+                    isRefreshing = false;
+                }
+            }
+        }
+
+        // ── Rate Limit (429) ────────────────────────────────────────
+        if (error.response?.status === 429) {
+            const retryAfter = error.response?.data?.retryAfterSeconds || 60;
+            const message = `Rate limit exceeded. Please wait ${retryAfter} seconds.`;
+            if (errorHandler) errorHandler(message);
+            return Promise.reject(error);
+        }
+
+        // ── General Error Handling ──────────────────────────────────
+        const message = error.response?.data?.message
+            || error.response?.data?.detail
+            || error.message
+            || 'Unknown Error';
         if (errorHandler) errorHandler(message);
 
         if (error.response?.status === 401) {
-            console.error('Unauthorized access');
+            console.error('Unauthorized access — token may have expired');
         }
         return Promise.reject(error);
     }

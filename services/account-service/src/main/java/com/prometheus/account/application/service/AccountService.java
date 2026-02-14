@@ -167,6 +167,13 @@ public class AccountService {
                         Account fromAccount = eventStore.load(command.fromAccountId());
                         Account toAccount = eventStore.load(command.toAccountId());
 
+                        // ── Currency mismatch prevention ─────────────────────────
+                        if (!fromAccount.getCurrency().equals(toAccount.getCurrency())) {
+                                throw new com.prometheus.account.domain.exception.CurrencyMismatchException(
+                                                String.format("Cannot transfer between different currencies: source=%s, destination=%s",
+                                                                fromAccount.getCurrency(), toAccount.getCurrency()));
+                        }
+
                         // Withdraw from source (validates balance)
                         fromAccount.withdraw(
                                         command.amount(),

@@ -16,7 +16,7 @@ import { NotFound } from './pages/NotFound';
 
 import { oidcConfig } from './lib/auth';
 import { ThemeProvider } from './lib/theme';
-import { setAuthToken, registerErrorHandler } from './lib/api';
+import { setAuthToken, registerErrorHandler, registerTokenRefresher } from './lib/api';
 import './lib/i18n';
 
 // Create a client
@@ -40,6 +40,33 @@ function AuthHandler({ children }: { children: React.ReactNode }) {
       setAuthToken(null);
     }
   }, [auth.isAuthenticated, auth.user]);
+
+  useEffect(() => {
+    // Register token refresher for 401 auto-retry
+    registerTokenRefresher(async () => {
+      try {
+        const user = await auth.signinSilent();
+        if (user?.access_token) {
+          setAuthToken(user.access_token);
+          return user.access_token;
+        }
+      } catch (err) {
+        console.error('Silent token refresh failed, redirecting to login:', err);
+        auth.signinRedirect();
+      }
+      return null;
+    });
+  }, [auth]);
+
+  useEffect(() => {
+    // Handle access token expiring event
+    const handleExpiring = () => {
+      console.log('Access token expiring soon, will auto-renew...');
+    };
+
+    auth.events?.addAccessTokenExpiring(handleExpiring);
+    return () => auth.events?.removeAccessTokenExpiring(handleExpiring);
+  }, [auth.events]);
 
   useEffect(() => {
     // Register global error handler

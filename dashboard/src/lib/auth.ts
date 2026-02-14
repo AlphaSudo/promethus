@@ -6,6 +6,15 @@ export const oidcConfig: AuthProviderProps = {
     redirect_uri: window.location.origin,
     response_type: 'code',
     scope: 'openid profile email offline_access',
+
+    // ── Silent Token Refresh ─────────────────────────────────────────
+    // Automatically refresh the access token before it expires.
+    // This prevents the user from being suddenly logged out.
+    automaticSilentRenew: true,
+
+    // Start renewal 60s before token expiration
+    accessTokenExpiringNotificationTimeInSeconds: 60,
+
     onSigninCallback: () => {
         // Remove code from URL after redirect
         window.history.replaceState({}, document.title, window.location.pathname);

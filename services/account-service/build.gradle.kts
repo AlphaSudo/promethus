@@ -41,6 +41,12 @@ dependencies {
     // Flyway for migrations (PostgreSQL support included in flyway-core for Flyway 9.x / Spring Boot 3.2.x)
     implementation("org.flywaydb:flyway-core")
     
+    // Rate Limiting
+    implementation("com.bucket4j:bucket4j-core:8.7.0")
+    
+    // AOP for rate limit annotation
+    implementation("org.springframework.boot:spring-boot-starter-aop")
+    
     // JSON processing
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
     

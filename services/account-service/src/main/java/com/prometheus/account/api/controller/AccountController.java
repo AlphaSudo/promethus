@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.prometheus.account.infrastructure.security.RateLimit;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,6 +45,7 @@ public class AccountController {
     @PostMapping
     @Operation(summary = "Create new account", description = "Creates a new bank account")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    @RateLimit(maxRequests = 3, windowSeconds = 60)
     public ResponseEntity<AccountCreatedDto> createAccount(
             @Valid @RequestBody CreateAccountRequest request) {
 
@@ -157,6 +159,7 @@ public class AccountController {
     @PostMapping("/{accountId}/deposit")
     @Operation(summary = "Deposit money", description = "Deposits money into account (idempotent)")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    @RateLimit(maxRequests = 10, windowSeconds = 60)
     public ResponseEntity<DepositDto> deposit(
             @PathVariable String accountId,
             @Valid @RequestBody DepositRequest request) {
@@ -182,6 +185,7 @@ public class AccountController {
     @PostMapping("/{accountId}/withdraw")
     @Operation(summary = "Withdraw money", description = "Withdraws money from account (idempotent)")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    @RateLimit(maxRequests = 10, windowSeconds = 60)
     public ResponseEntity<WithdrawDto> withdraw(
             @PathVariable String accountId,
             @Valid @RequestBody WithdrawRequest request) {
@@ -207,6 +211,7 @@ public class AccountController {
     @PostMapping("/transfer")
     @Operation(summary = "Transfer money", description = "Transfers money between two accounts (idempotent)")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    @RateLimit(maxRequests = 5, windowSeconds = 60)
     public ResponseEntity<TransferDto> transfer(@Valid @RequestBody TransferRequest request) {
 
         log.info("Transfer request: from={}, to={}, amount={}, txId={}",
@@ -232,6 +237,7 @@ public class AccountController {
     @PostMapping("/{accountId}/close")
     @Operation(summary = "Close account", description = "Closes an account. Balance must be zero.")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    @RateLimit(maxRequests = 3, windowSeconds = 60)
     public ResponseEntity<Void> closeAccount(
             @PathVariable String accountId,
             @Valid @RequestBody CloseAccountRequest request) {

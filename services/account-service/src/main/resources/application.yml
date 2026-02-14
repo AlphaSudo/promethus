@@ -79,6 +79,15 @@ server:
   tomcat:
     threads:
       max: 200
+    # ── Request Size Limits (prevent large payload attacks) ──
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
+    connection-timeout: 5000
+  # Maximum request body size (multipart + JSON)
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
 
 # ═══════════════════════════════════════════════════════════════════════════
 # ACTUATOR (Health & Metrics)
@@ -117,6 +126,16 @@ logging:
   level:
     root: INFO
     com.prometheus: DEBUG
-    org.springframework.security: DEBUG
+    org.springframework.security: INFO
+    # Dedicated audit logger
+    AUDIT: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# RATE LIMITING (defaults, can be overridden per-endpoint via @RateLimit)
+# ═══════════════════════════════════════════════════════════════════════════
+
+rate-limit:
+  default-max-requests: 30
+  default-window-seconds: 60
