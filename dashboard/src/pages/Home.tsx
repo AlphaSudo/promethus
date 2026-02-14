@@ -66,8 +66,10 @@ export const Home = () => {
         const reqData = {
             accountId,
             data: {
-                amount: amountNum,
+                accountId,
+                amount: amountNum.toFixed(2),
                 currency: (account?.currency || Currency.USD) as Currency,
+                transactionId: crypto.randomUUID(),
                 description: description || (modalType === 'deposit' ? 'Deposit' : 'Withdrawal')
             }
         };

@@ -62,9 +62,11 @@ export const Transfer = () => {
             await transfer.mutateAsync({
                 fromAccountId: accountId,
                 data: {
+                    fromAccountId: accountId,
                     toAccountId: toAccountId.trim(),
-                    amount: amountNum,
+                    amount: amountNum.toFixed(2),
                     currency: (account?.currency || Currency.USD) as Currency,
+                    transactionId: crypto.randomUUID(),
                     description: description || 'Transfer'
                 }
             });

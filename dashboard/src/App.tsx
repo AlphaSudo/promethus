@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { Toaster, toast } from 'sonner';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -32,14 +32,16 @@ const queryClient = new QueryClient({
 function AuthHandler({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
 
-  useEffect(() => {
-    // Sync token with API client
+  // Set token SYNCHRONOUSLY during render — before any children mount or queries fire.
+  // useEffect fires AFTER render, which causes a race: queries trigger before the token is set → 401.
+  // useMemo runs during render, guaranteeing the token is ready before children mount.
+  useMemo(() => {
     if (auth.isAuthenticated && auth.user?.access_token) {
       setAuthToken(auth.user.access_token);
     } else {
       setAuthToken(null);
     }
-  }, [auth.isAuthenticated, auth.user]);
+  }, [auth.isAuthenticated, auth.user?.access_token]);
 
   useEffect(() => {
     // Register token refresher for 401 auto-retry

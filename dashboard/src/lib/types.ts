@@ -60,21 +60,28 @@ export interface CreateAccountRequest {
     accountType: string;
 }
 
+// Backend expects: accountId (String), amount (String), currency, transactionId (String), description
 export interface DepositRequest {
-    amount: number;
+    accountId: string;
+    amount: string;
     currency: Currency;
+    transactionId: string;
     description: string;
 }
 
 export interface WithdrawRequest {
-    amount: number;
+    accountId: string;
+    amount: string;
     currency: Currency;
+    transactionId: string;
     description: string;
 }
 
 export interface TransferRequest {
+    fromAccountId: string;
     toAccountId: string;
-    amount: number;
+    amount: string;
     currency: Currency;
+    transactionId: string;
     description: string;
 }

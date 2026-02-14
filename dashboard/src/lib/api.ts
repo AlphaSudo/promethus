@@ -111,7 +111,7 @@ export const bankingApi = {
      * Try to get an account for the given owner. If none exists, create one.
      * This is called automatically after OIDC login so the user never has to enter an account ID.
      */
-    getOrCreateAccountForOwner: async (ownerId: string, displayName: string): Promise<AccountDetails> => {
+    getOrCreateAccountForOwner: async (ownerId: string, _displayName: string): Promise<AccountDetails> => {
         try {
             // Try to find existing account by owner
             const response = await api.get<AccountDetails>(`/accounts/owner/${ownerId}`);
@@ -143,17 +143,36 @@ export const bankingApi = {
     },
 
     deposit: async (accountId: string, data: DepositRequest) => {
-        const response = await api.post<void>(`/accounts/${accountId}/deposit`, data);
+        const response = await api.post<void>(`/accounts/${accountId}/deposit`, {
+            accountId,
+            amount: String(data.amount),
+            currency: data.currency,
+            transactionId: data.transactionId || crypto.randomUUID(),
+            description: data.description || 'Deposit',
+        });
         return response.data;
     },
 
     withdraw: async (accountId: string, data: WithdrawRequest) => {
-        const response = await api.post<void>(`/accounts/${accountId}/withdraw`, data);
+        const response = await api.post<void>(`/accounts/${accountId}/withdraw`, {
+            accountId,
+            amount: String(data.amount),
+            currency: data.currency,
+            transactionId: data.transactionId || crypto.randomUUID(),
+            description: data.description || 'Withdrawal',
+        });
         return response.data;
     },
 
     transfer: async (fromAccountId: string, data: TransferRequest) => {
-        const response = await api.post<void>(`/accounts/${fromAccountId}/transfer`, data);
+        const response = await api.post<void>('/accounts/transfer', {
+            fromAccountId: data.fromAccountId || fromAccountId,
+            toAccountId: data.toAccountId,
+            amount: String(data.amount),
+            currency: data.currency,
+            transactionId: data.transactionId || crypto.randomUUID(),
+            description: data.description || 'Transfer',
+        });
         return response.data;
     }
 };
