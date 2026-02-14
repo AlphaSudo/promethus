@@ -109,21 +109,21 @@
 
 ---
 
-### Phase 2: Security & Resilience (Priority: HIGH)
+### Phase 2: Security & Resilience (Priority: HIGH) ✅ COMPLETED
 
-#### 2.1 Security Hardening (2-3 hours)
-- [ ] **CSRF protection** — evaluate needs for SPA + JWT setup
-- [ ] **Rate limiting** — Spring Boot rate limiting on sensitive endpoints
-- [ ] **Request size limits** — prevent large payload attacks
-- [ ] **Security headers** — Content-Security-Policy, X-Frame-Options, etc.
-- [ ] **Audit logging** — log all account operations with user ID, IP, timestamp
-- [ ] **JWT token refresh** — handle token expiration gracefully in frontend
+#### 2.1 Security Hardening (2-3 hours) ✅
+- [x] **CSRF protection** — evaluated: correctly disabled for SPA + JWT stateless setup
+- [x] **Rate limiting** — Bucket4j per-user token-bucket via @RateLimit annotation
+- [x] **Request size limits** — Tomcat max 2MB, prevents large payload attacks
+- [x] **Security headers** — CSP, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy
+- [x] **Audit logging** — AuditLogFilter with user ID, IP, timestamp, MDC context
+- [x] **JWT token refresh** — OIDC silent renewal + 401 auto-retry in frontend
 
-#### 2.2 Data Integrity (1-2 hours)
-- [ ] **Optimistic concurrency** — already in event store, verify edge cases
-- [ ] **Balance validation** — prevent negative balances (already in domain, verify)
-- [ ] **Currency mismatch prevention** — reject transfers between different currencies
-- [ ] **Event store snapshots** — optimize replay for accounts with many events
+#### 2.2 Data Integrity (1-2 hours) ✅
+- [x] **Optimistic concurrency** — verified DuplicateKeyException in event store
+- [x] **Balance validation** — verified negative balance prevention in domain model
+- [x] **Currency mismatch prevention** — explicit cross-account check in transfers
+- [x] **Event store snapshots** — auto-snapshot every 50 events, snapshot-accelerated loading
 
 ---
 
