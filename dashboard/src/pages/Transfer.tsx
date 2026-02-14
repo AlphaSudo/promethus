@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { useBankingMutations, useAccount } from '../hooks/useBanking';
+import { useBankingMutations } from '../hooks/useBanking';
+import { useUserAccount } from '../hooks/useUserAccount';
 import { Input } from '../components/ui/Input';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, CheckCircle, AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { Currency } from '../lib/types';
 
 export const Transfer = () => {
     const navigate = useNavigate();
-    const accountId = localStorage.getItem('accountId');
-    const { data: account } = useAccount(accountId || '');
+    const { t } = useTranslation();
+    const { account, accountId, isLoading: accountLoading } = useUserAccount();
     const { transfer } = useBankingMutations();
 
     const [toAccountId, setToAccountId] = useState('');
@@ -19,13 +21,10 @@ export const Transfer = () => {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
 
-    if (!accountId) {
+    if (accountLoading) {
         return (
-            <div className="text-center py-20">
-                <h2 className="text-red-500 font-cyber text-2xl mb-4">ACCESS DENIED</h2>
-                <button onClick={() => navigate('/')} className="text-neon-blue hover:underline">
-                    Login First
-                </button>
+            <div className="text-center py-20 text-gray-400 font-cyber">
+                {t('common.loading')}
             </div>
         );
     }
@@ -53,7 +52,7 @@ export const Transfer = () => {
                     toAccountId,
                     amount: Number(amount),
                     currency: (account?.currency || Currency.USD) as Currency,
-                    description: description || 'Transfer Out'
+                    description: description || 'Transfer'
                 }
             });
             setSuccess(true);
@@ -74,8 +73,8 @@ export const Transfer = () => {
                 >
                     <CheckCircle className="w-16 h-16" />
                 </motion.div>
-                <h2 className="text-3xl font-cyber text-white">TRANSFER COMPLETE</h2>
-                <p className="text-gray-400">Redirecting to dashboard...</p>
+                <h2 className="text-3xl font-cyber text-white">{t('transfer.complete')}</h2>
+                <p className="text-gray-400">{t('transfer.redirecting')}</p>
             </div>
         )
     }
@@ -85,9 +84,9 @@ export const Transfer = () => {
             <div className="text-center mb-8">
                 <h1 className="text-3xl font-bold text-white font-cyber tracking-wide flex items-center justify-center gap-3">
                     <ArrowUpRight className="text-neon-blue" />
-                    Initiate Transfer
+                    {t('transfer.title')}
                 </h1>
-                <p className="text-gray-400 mt-2 font-mono">AVAILABLE BALANCE: {account?.balance} {account?.currency}</p>
+                <p className="text-gray-400 mt-2 font-mono">{t('transfer.available')}: {account?.balance} {account?.currency}</p>
             </div>
 
             <motion.div
@@ -95,12 +94,11 @@ export const Transfer = () => {
                 animate={{ y: 0, opacity: 1 }}
                 className="bg-cyber-gray/50 border border-white/5 rounded-3xl p-8 backdrop-blur-sm relative overflow-hidden"
             >
-                {/* Background glow */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-blue/5 rounded-full blur-3xl -z-10" />
 
                 <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
                     <Input
-                        label="Recipient Account ID"
+                        label={t('transfer.recipient')}
                         value={toAccountId}
                         onChange={(e) => setToAccountId(e.target.value)}
                         className="font-mono"
@@ -108,7 +106,7 @@ export const Transfer = () => {
                     />
 
                     <Input
-                        label="Amount"
+                        label={t('transfer.amount')}
                         type="number"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
@@ -116,7 +114,7 @@ export const Transfer = () => {
                     />
 
                     <Input
-                        label="Message (Optional)"
+                        label={t('transfer.message')}
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                     />
@@ -139,7 +137,7 @@ export const Transfer = () => {
                                     : "bg-neon-blue hover:bg-white hover:shadow-[0_0_30px_rgba(255,255,255,0.4)]"
                             )}
                         >
-                            {transfer.isPending ? 'PROCESSING...' : 'CONFIRM TRANSFER'}
+                            {transfer.isPending ? t('transfer.processing') : t('transfer.confirm')}
                         </button>
                     </div>
                 </form>

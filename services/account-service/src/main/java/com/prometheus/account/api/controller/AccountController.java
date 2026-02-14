@@ -61,6 +61,26 @@ public class AccountController {
     }
 
     /**
+     * Get account by owner ID (from JWT sub claim).
+     * Used for auto-account resolution after login.
+     */
+    @GetMapping("/owner/{ownerId}")
+    @Operation(summary = "Get account by owner ID", description = "Finds an account associated with the given owner ID")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    public ResponseEntity<AccountDetailsDto> getAccountByOwner(@PathVariable String ownerId) {
+
+        log.info("Looking up account for owner: {}", ownerId);
+
+        var response = accountService.getAccountByOwnerId(ownerId);
+        if (response == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        var dto = AccountDetailsDto.from(response);
+        return ResponseEntity.ok(dto);
+    }
+
+    /**
      * Get account details.
      */
     @GetMapping("/{accountId}")

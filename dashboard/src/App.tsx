@@ -6,13 +6,17 @@ import { useEffect } from 'react';
 
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { Landing } from './pages/Landing';
 import { Home } from './pages/Home';
 import { Transactions } from './pages/Transactions';
 import { Transfer } from './pages/Transfer';
 import { Settings } from './pages/Settings';
+import { Admin } from './pages/Admin';
 
 import { oidcConfig } from './lib/auth';
+import { ThemeProvider } from './lib/theme';
 import { setAuthToken, registerErrorHandler } from './lib/api';
+import './lib/i18n';
 
 // Create a client
 const queryClient = new QueryClient({
@@ -52,40 +56,53 @@ function AuthHandler({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <AuthProvider {...oidcConfig}>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthHandler>
-            <Toaster position="top-right" theme="dark" richColors />
-            <Routes>
-              <Route element={<DashboardLayout />}>
-                <Route path="/" element={
-                  <ProtectedRoute>
-                    <Home />
-                  </ProtectedRoute>
-                } />
-                <Route path="/transactions" element={
-                  <ProtectedRoute>
-                    <Transactions />
-                  </ProtectedRoute>
-                } />
-                <Route path="/transfer" element={
-                  <ProtectedRoute>
-                    <Transfer />
-                  </ProtectedRoute>
-                } />
-                <Route path="/settings" element={
-                  <ProtectedRoute>
-                    <Settings />
-                  </ProtectedRoute>
-                } />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </AuthHandler>
-        </BrowserRouter>
-      </QueryClientProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider {...oidcConfig}>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthHandler>
+              <Toaster position="top-right" theme="dark" richColors />
+              <Routes>
+                {/* Public route — Landing page */}
+                <Route path="/welcome" element={<Landing />} />
+
+                {/* Protected routes — Dashboard */}
+                <Route element={<DashboardLayout />}>
+                  <Route path="/" element={
+                    <ProtectedRoute>
+                      <Home />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/transactions" element={
+                    <ProtectedRoute>
+                      <Transactions />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/transfer" element={
+                    <ProtectedRoute>
+                      <Transfer />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/settings" element={
+                    <ProtectedRoute>
+                      <Settings />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/admin" element={
+                    <ProtectedRoute>
+                      <Admin />
+                    </ProtectedRoute>
+                  } />
+                </Route>
+
+                {/* Catch-all */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AuthHandler>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

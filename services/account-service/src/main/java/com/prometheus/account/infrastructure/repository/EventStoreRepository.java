@@ -75,4 +75,13 @@ public interface EventStoreRepository {
      * @return Current version number, or 0 if not found
      */
     long getCurrentVersion(AccountId accountId);
+
+    /**
+     * Find an account ID by the owner's ID.
+     * Searches for AccountCreatedEvent in the event store where ownerId matches.
+     * 
+     * @param ownerId The owner's unique identifier (from JWT sub claim)
+     * @return The account ID if found, or null if no account exists for this owner
+     */
+    String findAccountIdByOwnerId(String ownerId);
 }

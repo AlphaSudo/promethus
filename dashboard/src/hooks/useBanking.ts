@@ -42,6 +42,7 @@ export function useBankingMutations() {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.accountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.accountId, 0) });
+            queryClient.invalidateQueries({ queryKey: ['userAccount'] });
         },
     });
 
@@ -51,6 +52,7 @@ export function useBankingMutations() {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.accountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.accountId, 0) });
+            queryClient.invalidateQueries({ queryKey: ['userAccount'] });
         },
     });
 
@@ -60,6 +62,7 @@ export function useBankingMutations() {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.fromAccountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.fromAccountId, 0) });
+            queryClient.invalidateQueries({ queryKey: ['userAccount'] });
         },
     });
 

@@ -185,6 +185,22 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
         return new PageImpl<>(events, pageable, total);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public String findAccountIdByOwnerId(String ownerId) {
+        String sql = """
+                SELECT aggregate_id FROM events
+                WHERE aggregate_type = 'Account'
+                AND event_type = 'AccountCreatedEvent'
+                AND event_data->>'ownerId' = ?
+                ORDER BY occurred_at ASC
+                LIMIT 1
+                """;
+
+        List<String> results = jdbc.queryForList(sql, String.class, ownerId);
+        return results.isEmpty() ? null : results.get(0);
+    }
+
     /**
      * RowMapper for deserializing events from the database.
      */

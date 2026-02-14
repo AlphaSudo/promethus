@@ -39,7 +39,6 @@ api.interceptors.response.use(
 
         if (error.response?.status === 401) {
             console.error('Unauthorized access');
-            // Redirect handled by AuthProvider typically, or we can force signout here
         }
         return Promise.reject(error);
     }
@@ -57,9 +56,30 @@ export const bankingApi = {
         return response.data;
     },
 
+    /**
+     * Try to get an account for the given owner. If none exists, create one.
+     * This is called automatically after OIDC login so the user never has to enter an account ID.
+     */
+    getOrCreateAccountForOwner: async (ownerId: string, displayName: string): Promise<AccountDetails> => {
+        try {
+            // Try to find existing account by owner
+            const response = await api.get<AccountDetails>(`/accounts/owner/${ownerId}`);
+            return response.data;
+        } catch (err: any) {
+            if (err.response?.status === 404) {
+                // No account yet — auto-create one
+                const newAccount = await api.post<AccountDetails>('/accounts', {
+                    ownerId,
+                    currency: 'USD',
+                    accountType: 'CHECKING',
+                });
+                return newAccount.data;
+            }
+            throw err;
+        }
+    },
+
     getBalance: async (accountId: string) => {
-        // Uses the getAccount call since it returns balance, or the specific balance endpoint if preferred
-        // The specific endpoint is /accounts/{id}/balance but getAccount details is richer
         const response = await api.get<AccountDetails>(`/accounts/${accountId}`);
         return response.data;
     },

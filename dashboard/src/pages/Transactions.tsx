@@ -1,23 +1,21 @@
 import { useState } from 'react';
 import { useTransactions } from '../hooks/useBanking';
+import { useUserAccount } from '../hooks/useUserAccount';
 import { TransactionTable } from '../components/TransactionTable';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 export const Transactions = () => {
-    const navigate = useNavigate();
-    const accountId = localStorage.getItem('accountId');
+    const { t } = useTranslation();
+    const { accountId, isLoading: accountLoading } = useUserAccount();
     const [page, setPage] = useState(0);
 
-    const { data, isLoading } = useTransactions(accountId || '', page);
+    const { data, isLoading } = useTransactions(accountId, page);
 
-    if (!accountId) {
+    if (accountLoading) {
         return (
-            <div className="text-center py-20">
-                <h2 className="text-red-500 font-cyber text-2xl mb-4">ACCESS DENIED</h2>
-                <button onClick={() => navigate('/')} className="text-neon-blue hover:underline">
-                    Login First
-                </button>
+            <div className="text-center py-20 text-gray-400 font-cyber">
+                {t('common.loading')}
             </div>
         );
     }
@@ -29,10 +27,10 @@ export const Transactions = () => {
         <div className="space-y-6">
             <div className="flex justify-between items-center mb-8">
                 <h1 className="text-3xl font-bold text-white font-cyber tracking-wide">
-                    Protocol History
+                    {t('transactions.title')}
                 </h1>
                 <div className="font-mono text-gray-500 text-sm">
-                    PAGE {page + 1} / {data?.totalPages || 1}
+                    {t('transactions.page')} {page + 1} / {data?.totalPages || 1}
                 </div>
             </div>
 
