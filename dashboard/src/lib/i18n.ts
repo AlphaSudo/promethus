@@ -86,6 +86,25 @@ const resources = {
             'admin.systemHealth': 'System Health',
             'admin.healthy': 'Healthy',
 
+            // 404
+            'notfound.title': 'Page Not Found',
+            'notfound.description': 'The page you are looking for does not exist or has been moved. Please check the URL or return to the dashboard.',
+
+            // Toasts
+            'toast.depositSuccess': 'Deposit Successful',
+            'toast.depositSuccessDesc': '{{amount}} has been added to your account',
+            'toast.withdrawSuccess': 'Withdrawal Successful',
+            'toast.withdrawSuccessDesc': '{{amount}} has been withdrawn from your account',
+            'toast.transferSuccess': 'Transfer Successful',
+            'toast.transferSuccessDesc': '{{amount}} has been sent to {{recipient}}',
+            'toast.error': 'Operation Failed',
+
+            // Validation
+            'validation.amountRequired': 'Please enter an amount',
+            'validation.amountPositive': 'Amount must be greater than zero',
+            'validation.recipientRequired': 'Recipient account ID is required',
+            'validation.recipientFormat': 'Invalid account ID format (UUID required)',
+
             // Common
             'common.loading': 'Loading...',
             'common.error': 'Error',
@@ -180,6 +199,25 @@ const resources = {
             'admin.manageUsers': 'إدارة المستخدمين',
             'admin.systemHealth': 'صحة النظام',
             'admin.healthy': 'سليم',
+
+            // 404
+            'notfound.title': 'الصفحة غير موجودة',
+            'notfound.description': 'الصفحة التي تبحث عنها غير موجودة أو تم نقلها. يرجى التحقق من الرابط أو العودة إلى لوحة التحكم.',
+
+            // Toasts
+            'toast.depositSuccess': 'تم الإيداع بنجاح',
+            'toast.depositSuccessDesc': 'تمت إضافة {{amount}} إلى حسابك',
+            'toast.withdrawSuccess': 'تم السحب بنجاح',
+            'toast.withdrawSuccessDesc': 'تم سحب {{amount}} من حسابك',
+            'toast.transferSuccess': 'تم التحويل بنجاح',
+            'toast.transferSuccessDesc': 'تم إرسال {{amount}} إلى {{recipient}}',
+            'toast.error': 'فشلت العملية',
+
+            // Validation
+            'validation.amountRequired': 'الرجاء إدخال المبلغ',
+            'validation.amountPositive': 'يجب أن يكون المبلغ أكبر من الصفر',
+            'validation.recipientRequired': 'رقم حساب المستلم مطلوب',
+            'validation.recipientFormat': 'صيغة رقم الحساب غير صحيحة (UUID مطلوب)',
 
             // Common
             'common.loading': 'جاري التحميل...',

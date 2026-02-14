@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import { Toaster, toast } from 'sonner';
 import { useEffect } from 'react';
@@ -12,6 +12,7 @@ import { Transactions } from './pages/Transactions';
 import { Transfer } from './pages/Transfer';
 import { Settings } from './pages/Settings';
 import { Admin } from './pages/Admin';
+import { NotFound } from './pages/NotFound';
 
 import { oidcConfig } from './lib/auth';
 import { ThemeProvider } from './lib/theme';
@@ -96,7 +97,7 @@ function App() {
                 </Route>
 
                 {/* Catch-all */}
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </AuthHandler>
           </BrowserRouter>

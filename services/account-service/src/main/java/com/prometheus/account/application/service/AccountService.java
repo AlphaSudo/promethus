@@ -207,6 +207,21 @@ public class AccountService {
         // ═══════════════════════════════════════════════════════════════════════
 
         /**
+         * Close an account (balance must be zero).
+         */
+        @Transactional
+        public void closeAccount(CloseAccountCommand command) {
+                log.info("Close account request: accountId={}, reason={}", command.accountId(), command.reason());
+
+                Account account = eventStore.load(command.accountId());
+                account.close(command.reason());
+                eventStore.save(account);
+                balanceCache.invalidate(command.accountId());
+
+                log.info("Account closed: {}", command.accountId());
+        }
+
+        /**
          * Get current account balance (cache-first).
          */
         @Transactional(readOnly = true)

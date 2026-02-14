@@ -225,4 +225,24 @@ public class AccountController {
 
         return ResponseEntity.ok(dto);
     }
+
+    /**
+     * Close an account (balance must be zero).
+     */
+    @PostMapping("/{accountId}/close")
+    @Operation(summary = "Close account", description = "Closes an account. Balance must be zero.")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    public ResponseEntity<Void> closeAccount(
+            @PathVariable String accountId,
+            @Valid @RequestBody CloseAccountRequest request) {
+
+        log.info("Close account request: account={}, reason={}", accountId, request.reason());
+
+        var command = new CloseAccountCommand(
+                AccountId.from(accountId),
+                request.reason());
+
+        accountService.closeAccount(command);
+        return ResponseEntity.noContent().build();
+    }
 }

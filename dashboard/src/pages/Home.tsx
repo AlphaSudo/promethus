@@ -1,21 +1,26 @@
 import { useState } from 'react';
-import { ArrowUpRight, ArrowDownLeft, Wallet, TrendingUp, LogOut } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, Wallet, TrendingUp, LogOut, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from 'react-oidc-context';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTransactions, useBankingMutations } from '../hooks/useBanking';
 import { useUserAccount } from '../hooks/useUserAccount';
 import { TransactionTable } from '../components/TransactionTable';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
+import { BalanceCardSkeleton, TransactionListSkeleton } from '../components/ui/Skeleton';
 import clsx from 'clsx';
 import { useNavigate } from 'react-router-dom';
 import { Currency } from '../lib/types';
+import { setAuthToken } from '../lib/api';
 
 export const Home = () => {
     const auth = useAuth();
     const navigate = useNavigate();
     const { t } = useTranslation();
+    const queryClient = useQueryClient();
 
     // Auto-resolve account from JWT — no manual ID entry
     const { account, accountId, isLoading: accountLoading, error: accountError } = useUserAccount();
@@ -24,25 +29,44 @@ export const Home = () => {
     const [activeModal, setActiveModal] = useState<'deposit' | 'withdraw' | null>(null);
     const [amount, setAmount] = useState('');
     const [description, setDescription] = useState('');
+    const [formError, setFormError] = useState('');
 
     // Data Hooks
     const { data: history, isLoading: historyLoading } = useTransactions(accountId, 0);
     const { deposit, withdraw } = useBankingMutations();
 
-    const handleLogout = () => {
-        auth.signoutRedirect();
+    const handleLogout = async () => {
+        setAuthToken(null);
+        queryClient.clear();
+        await auth.signoutRedirect();
+    };
+
+    // Form validation
+    const validateForm = (): boolean => {
+        setFormError('');
+        if (!amount || amount.trim() === '') {
+            setFormError(t('validation.amountRequired'));
+            return false;
+        }
+        const num = Number(amount);
+        if (isNaN(num) || num <= 0) {
+            setFormError(t('validation.amountPositive'));
+            return false;
+        }
+        return true;
     };
 
     // Handle Transaction
     const handleTransaction = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!amount || isNaN(Number(amount)) || !accountId) return;
+        if (!validateForm() || !accountId) return;
 
         const modalType = activeModal;
+        const amountNum = Number(amount);
         const reqData = {
             accountId,
             data: {
-                amount: Number(amount),
+                amount: amountNum,
                 currency: (account?.currency || Currency.USD) as Currency,
                 description: description || (modalType === 'deposit' ? 'Deposit' : 'Withdrawal')
             }
@@ -51,33 +75,48 @@ export const Home = () => {
         try {
             if (modalType === 'deposit') {
                 await deposit.mutateAsync(reqData);
+                toast.success(t('toast.depositSuccess'), {
+                    description: t('toast.depositSuccessDesc', { amount: `$${amountNum.toFixed(2)}` }),
+                    duration: 4000,
+                });
             } else if (modalType === 'withdraw') {
                 await withdraw.mutateAsync(reqData);
+                toast.success(t('toast.withdrawSuccess'), {
+                    description: t('toast.withdrawSuccessDesc', { amount: `$${amountNum.toFixed(2)}` }),
+                    duration: 4000,
+                });
             }
             setActiveModal(null);
             setAmount('');
             setDescription('');
-        } catch (err) {
-            console.error(err);
+            setFormError('');
+        } catch (err: any) {
+            const errMsg = err?.response?.data?.message || err?.message || t('toast.error');
+            toast.error(t('toast.error'), { description: errMsg, duration: 5000 });
         }
     };
 
     if (accountLoading) {
         return (
-            <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
-                <motion.div
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="text-center"
-                >
-                    <div className="relative w-24 h-24 mx-auto mb-6">
-                        <div className="absolute inset-0 border-4 border-neon-blue/20 rounded-full animate-[spin_3s_linear_infinite]" />
-                        <div className="absolute inset-0 border-t-4 border-neon-blue rounded-full animate-[spin_1.5s_linear_infinite]" />
-                        <div className="absolute inset-4 border-4 border-neon-purple/20 rounded-full animate-[spin_2s_linear_infinite_reverse]" />
-                        <div className="absolute inset-4 border-t-4 border-neon-purple rounded-full animate-[spin_1s_linear_infinite_reverse]" />
+            <div className="space-y-8 pb-20">
+                {/* Skeleton header */}
+                <div className="flex justify-between items-center">
+                    <div className="space-y-2">
+                        <div className="h-8 w-64 animate-pulse bg-white/5 rounded-xl" />
+                        <div className="h-4 w-40 animate-pulse bg-white/5 rounded-lg" />
                     </div>
-                    <p className="text-gray-400 font-cyber">{t('home.noAccount')}</p>
-                </motion.div>
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div className="lg:col-span-2 space-y-8">
+                        <BalanceCardSkeleton />
+                        <TransactionListSkeleton rows={4} />
+                    </div>
+                    <div className="space-y-4">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="h-24 animate-pulse bg-white/5 rounded-2xl" />
+                        ))}
+                    </div>
+                </div>
             </div>
         );
     }
@@ -85,11 +124,19 @@ export const Home = () => {
     if (accountError) {
         return (
             <div className="text-center py-20">
-                <h2 className="text-red-500 font-cyber text-2xl mb-4">{t('common.error')}</h2>
-                <p className="text-gray-400 mb-6">Could not retrieve or create your account.</p>
-                <button onClick={handleLogout} className="text-red-400 hover:underline">
-                    {t('nav.signout')}
-                </button>
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 mb-6">
+                    <AlertCircle className="w-8 h-8 text-red-400" />
+                </div>
+                <h2 className="text-red-400 font-cyber text-2xl mb-3">{t('common.error')}</h2>
+                <p className="text-gray-400 mb-6 max-w-md mx-auto">Could not retrieve or create your account. Please try again or contact support.</p>
+                <div className="flex items-center justify-center gap-4">
+                    <button onClick={() => window.location.reload()} className="px-6 py-3 rounded-xl border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all font-cyber">
+                        {t('common.retry')}
+                    </button>
+                    <button onClick={handleLogout} className="px-6 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-all font-cyber">
+                        {t('nav.signout')}
+                    </button>
+                </div>
             </div>
         );
     }
@@ -137,6 +184,19 @@ export const Home = () => {
                                     {account?.balance || '0.00'}
                                 </span>
                             </div>
+                            <div className="mt-3 flex items-center gap-3 text-xs text-gray-500">
+                                <span className="px-2 py-1 rounded-full bg-white/5 border border-white/5">
+                                    {account?.accountType || 'CHECKING'}
+                                </span>
+                                <span className={clsx(
+                                    "px-2 py-1 rounded-full border",
+                                    account?.status === 'ACTIVE'
+                                        ? "bg-neon-green/5 border-neon-green/20 text-neon-green"
+                                        : "bg-red-500/5 border-red-500/20 text-red-400"
+                                )}>
+                                    {account?.status || 'ACTIVE'}
+                                </span>
+                            </div>
                         </div>
                     </motion.div>
 
@@ -145,7 +205,11 @@ export const Home = () => {
                             <span className="w-1 h-6 bg-neon-purple rounded-full shadow-[0_0_10px_#bc13fe]" />
                             {t('home.recentActivity')}
                         </h3>
-                        <TransactionTable transactions={history?.transactions} isLoading={historyLoading} />
+                        {historyLoading ? (
+                            <TransactionListSkeleton rows={4} />
+                        ) : (
+                            <TransactionTable transactions={history?.transactions} isLoading={false} />
+                        )}
                     </div>
                 </div>
 
@@ -161,14 +225,14 @@ export const Home = () => {
                             <span className="font-cyber text-sm">{t('home.transfer')}</span>
                         </button>
                         <button
-                            onClick={() => setActiveModal('deposit')}
+                            onClick={() => { setActiveModal('deposit'); setFormError(''); }}
                             className="flex flex-col items-center justify-center gap-3 p-6 rounded-2xl bg-cyber-gray/30 border border-white/5 hover:bg-neon-green/20 hover:border-neon-green/50 hover:text-neon-green transition-all group"
                         >
                             <div className="p-3 rounded-xl bg-white/5 group-hover:bg-neon-green/20"><ArrowDownLeft /></div>
                             <span className="font-cyber text-sm">{t('home.deposit')}</span>
                         </button>
                         <button
-                            onClick={() => setActiveModal('withdraw')}
+                            onClick={() => { setActiveModal('withdraw'); setFormError(''); }}
                             className="flex flex-col items-center justify-center gap-3 p-6 rounded-2xl bg-cyber-gray/30 border border-white/5 hover:bg-neon-pink/20 hover:border-neon-pink/50 hover:text-neon-pink transition-all group"
                         >
                             <div className="p-3 rounded-xl bg-white/5 group-hover:bg-neon-pink/20"><TrendingUp className="rotate-180" /></div>
@@ -181,7 +245,7 @@ export const Home = () => {
             {/* Shared Action Modal */}
             <Modal
                 isOpen={!!activeModal}
-                onClose={() => setActiveModal(null)}
+                onClose={() => { setActiveModal(null); setFormError(''); }}
                 title={activeModal === 'deposit' ? t('modal.deposit') : t('modal.withdraw')}
             >
                 <form onSubmit={handleTransaction} className="space-y-6">
@@ -189,8 +253,11 @@ export const Home = () => {
                         label={t('modal.amount')}
                         type="number"
                         value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
+                        onChange={(e) => { setAmount(e.target.value); setFormError(''); }}
                         className="text-right text-2xl font-mono"
+                        error={formError}
+                        min="0.01"
+                        step="0.01"
                         autoFocus
                     />
                     <Input
@@ -202,7 +269,7 @@ export const Home = () => {
                     <div className="flex gap-4 pt-4">
                         <button
                             type="button"
-                            onClick={() => setActiveModal(null)}
+                            onClick={() => { setActiveModal(null); setFormError(''); }}
                             className="flex-1 py-3 rounded-xl border border-white/10 hover:bg-white/5 text-gray-400 transition-colors"
                         >
                             {t('modal.cancel')}

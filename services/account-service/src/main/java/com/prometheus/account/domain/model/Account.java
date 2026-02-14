@@ -133,6 +133,7 @@ public class Account {
         validatePositiveAmount(amount);
         validateSameCurrency(amount);
         validateSufficientBalance(amount);
+        validateSavingsMinBalance(amount);
 
         // Apply the event
         var event = MoneyWithdrawnEvent.create(
@@ -229,6 +230,18 @@ public class Account {
     private void validateSufficientBalance(Money amount) {
         if (amount.isGreaterThan(balance)) {
             throw new InsufficientBalanceException(id, balance, amount);
+        }
+    }
+
+    private void validateSavingsMinBalance(Money amount) {
+        if (AccountType.fromString(accountType) == AccountType.SAVINGS) {
+            Money resultingBalance = this.balance.subtract(amount);
+            Money minBalance = Money.of(AccountType.SAVINGS_MIN_BALANCE, this.currency);
+            if (minBalance.isGreaterThan(resultingBalance)) {
+                throw new InvalidAmountException(
+                        String.format("SAVINGS accounts require a minimum balance of %s. " +
+                                "This withdrawal would leave %s", minBalance, resultingBalance));
+            }
         }
     }
 

@@ -18,8 +18,10 @@ import clsx from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from 'react-oidc-context';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../lib/theme';
 import { useUserRole } from '../../hooks/useUserAccount';
+import { setAuthToken } from '../../lib/api';
 
 const SidebarLink = ({ to, icon: Icon, children }: { to: string; icon: any; children: React.ReactNode }) => {
     return (
@@ -48,13 +50,16 @@ export const DashboardLayout = () => {
     const { theme, toggleTheme } = useTheme();
     const role = useUserRole();
     const isRTL = i18n.language === 'ar';
+    const queryClient = useQueryClient();
 
     const toggleLanguage = () => {
         i18n.changeLanguage(i18n.language === 'ar' ? 'en' : 'ar');
     };
 
-    const handleLogout = () => {
-        auth.signoutRedirect();
+    const handleLogout = async () => {
+        setAuthToken(null);
+        queryClient.clear();
+        await auth.signoutRedirect();
     };
 
     return (
