@@ -80,17 +80,15 @@ watch_file('k8s/')
 # ═══════════════════════════════════════════════════════════════════════════
 
 # Account Service (Java 21 + Spring Boot)
-# Bulletproof path: Jib Build Tar -> K3d Image Import
+# Full rebuild path: Gradle compile -> Jib Build Tar -> K3s Image Import
 # No Docker Daemon or Registry needed!
+# Note: Live Update is not used because Java requires compilation.
+# Jib's layer caching makes full rebuilds fast (~10-15s for incremental changes).
 custom_build(
     'account-service',
     command='cd services/account-service && gradlew jibBuildTar -Djib.to.image=%EXPECTED_REF% && wsl -d Ubuntu -u root k3s ctr -n k8s.io images import build/jib-image.tar',
     deps=['services/account-service/src', 'services/account-service/build.gradle.kts'],
     skips_local_docker=True,
-    live_update=[
-        sync('./services/account-service/src', '/app/src'),
-        run('cd /app && ./gradlew classes -x test --no-daemon', trigger=['./services/account-service/src']),
-    ]
 )
 
 k8s_resource(
