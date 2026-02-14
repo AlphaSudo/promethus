@@ -43,7 +43,7 @@ public class AccountController {
      */
     @PostMapping
     @Operation(summary = "Create new account", description = "Creates a new bank account")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<AccountCreatedDto> createAccount(
             @Valid @RequestBody CreateAccountRequest request) {
 
@@ -65,7 +65,7 @@ public class AccountController {
      */
     @GetMapping("/{accountId}")
     @Operation(summary = "Get account details", description = "Retrieves full account information")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<AccountDetailsDto> getAccount(@PathVariable String accountId) {
 
         log.info("Getting account details: {}", accountId);
@@ -81,7 +81,7 @@ public class AccountController {
      */
     @GetMapping("/{accountId}/balance")
     @Operation(summary = "Get account balance", description = "Retrieves current account balance (cached)")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<BalanceDto> getBalance(@PathVariable String accountId) {
 
         log.info("Getting balance for account: {}", accountId);
@@ -97,7 +97,7 @@ public class AccountController {
      */
     @GetMapping("/{accountId}/balance/at/{timestamp}")
     @Operation(summary = "Get historical balance", description = "Time travel query: balance at specific point in time")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<BalanceDto> getBalanceAtTime(
             @PathVariable String accountId,
             @PathVariable String timestamp) {
@@ -116,7 +116,7 @@ public class AccountController {
      */
     @GetMapping("/{accountId}/transactions")
     @Operation(summary = "Get transaction history", description = "Retrieves paginated transaction history for an account")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<TransactionHistoryDto> getTransactionHistory(
             @PathVariable String accountId,
             @RequestParam(defaultValue = "0") int page,
@@ -136,7 +136,7 @@ public class AccountController {
      */
     @PostMapping("/{accountId}/deposit")
     @Operation(summary = "Deposit money", description = "Deposits money into account (idempotent)")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<DepositDto> deposit(
             @PathVariable String accountId,
             @Valid @RequestBody DepositRequest request) {
@@ -161,7 +161,7 @@ public class AccountController {
      */
     @PostMapping("/{accountId}/withdraw")
     @Operation(summary = "Withdraw money", description = "Withdraws money from account (idempotent)")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<WithdrawDto> withdraw(
             @PathVariable String accountId,
             @Valid @RequestBody WithdrawRequest request) {
@@ -186,7 +186,7 @@ public class AccountController {
      */
     @PostMapping("/transfer")
     @Operation(summary = "Transfer money", description = "Transfers money between two accounts (idempotent)")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<TransferDto> transfer(@Valid @RequestBody TransferRequest request) {
 
         log.info("Transfer request: from={}, to={}, amount={}, txId={}",
