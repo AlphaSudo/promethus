@@ -281,7 +281,7 @@ public class AccountService {
                 if (accountIdStr == null) {
                         return null;
                 }
-                return getAccountDetails(AccountId.of(accountIdStr));
+                return getAccountDetails(AccountId.from(accountIdStr));
         }
 
         /**
