@@ -76,7 +76,8 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 
 jib {
     from {
-        image = "public.ecr.aws/amazoncorretto/amazoncorretto:21-al2023-headless"
+        // Use Docker Hub instead of ECR to avoid "No such host: public.ecr.aws" on restricted networks
+        image = "eclipse-temurin:21-jre-alpine"
     }
     to {
         image = "account-service:latest"
