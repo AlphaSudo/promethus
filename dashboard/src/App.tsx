@@ -18,6 +18,8 @@ const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login }
 const Home = lazy(() => import('./pages/Home').then(m => ({ default: m.Home })));
 const Transactions = lazy(() => import('./pages/Transactions').then(m => ({ default: m.Transactions })));
 const Transfer = lazy(() => import('./pages/Transfer').then(m => ({ default: m.Transfer })));
+const Accounts = lazy(() => import('./pages/Accounts').then(m => ({ default: m.Accounts })));
+const Beneficiaries = lazy(() => import('./pages/Beneficiaries').then(m => ({ default: m.Beneficiaries })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin })));
 const NotFound = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
@@ -143,6 +145,16 @@ function App() {
                     <Route path="/transactions" element={
                       <ProtectedRoute>
                         <Transactions />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="/accounts" element={
+                      <ProtectedRoute>
+                        <Accounts />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="/beneficiaries" element={
+                      <ProtectedRoute>
+                        <Beneficiaries />
                       </ProtectedRoute>
                     } />
                     <Route path="/transfer" element={

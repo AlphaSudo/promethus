@@ -23,6 +23,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ConcurrentModificationException;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * PostgreSQL implementation of the Event Store.
@@ -222,6 +223,19 @@ public class JdbcEventStoreRepository implements EventStoreRepository {
 
         List<String> results = jdbc.queryForList(sql, String.class, ownerId);
         return results.isEmpty() ? null : results.get(0);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> findAccountIdsByOwnerId(String ownerId) {
+        String sql = """
+                SELECT aggregate_id FROM events
+                WHERE aggregate_type = 'Account'
+                AND event_type = 'AccountCreatedEvent'
+                AND event_data->>'ownerId' = ?
+                ORDER BY occurred_at ASC
+                """;
+        return jdbc.query(sql, (rs, rowNum) -> (UUID) rs.getObject("aggregate_id"), ownerId);
     }
 
     // ═══════════════════════════════════════════════════════════════════════

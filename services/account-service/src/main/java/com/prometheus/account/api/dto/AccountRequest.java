@@ -73,4 +73,15 @@ public class AccountRequest {
     public record CloseAccountRequest(
             @NotBlank(message = "Reason is required") String reason) {
     }
+
+    /**
+     * Request to update account preferences (all fields optional).
+     */
+    public record UpdateAccountPreferencesRequest(
+            String nickname,
+            String colorHex,
+            Boolean isPrimary,
+            java.math.BigDecimal dailyLimit,
+            java.math.BigDecimal monthlyLimit) {
+    }
 }

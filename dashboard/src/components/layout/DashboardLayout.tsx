@@ -13,6 +13,8 @@ import {
     Moon,
     Languages,
     ShieldCheck,
+    Wallet,
+    Users,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -21,6 +23,8 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../lib/theme';
 import { useUserRole } from '../../hooks/useUserAccount';
+import { useActiveAccount } from '../../hooks/useAccounts';
+import { AccountSelector } from '../account/AccountSelector';
 import { setAuthToken } from '../../lib/api';
 
 const SidebarLink = ({ to, icon: Icon, children }: { to: string; icon: any; children: React.ReactNode }) => {
@@ -49,6 +53,7 @@ export const DashboardLayout = () => {
     const { t, i18n } = useTranslation();
     const { theme, toggleTheme } = useTheme();
     const role = useUserRole();
+    const { accounts, selectedAccountId, setSelectedAccountId, isLoading: accountsLoading } = useActiveAccount();
     const isRTL = i18n.language === 'ar';
     const queryClient = useQueryClient();
 
@@ -112,11 +117,25 @@ export const DashboardLayout = () => {
                         </div>
                     </div>
 
+                    {/* Account selector (multi-account) */}
+                    {accounts.length > 0 && (
+                        <div className="mb-4 relative z-10">
+                            <AccountSelector
+                                accounts={accounts}
+                                selectedAccountId={selectedAccountId}
+                                onSelect={setSelectedAccountId}
+                                isLoading={accountsLoading}
+                            />
+                        </div>
+                    )}
+
                     {/* Navigation */}
                     <nav className="space-y-2 flex-1 relative z-10">
                         <SidebarLink to="/dashboard" icon={LayoutDashboard}>{t('nav.dashboard')}</SidebarLink>
+                        <SidebarLink to="/accounts" icon={Wallet}>{t('nav.accounts')}</SidebarLink>
                         <SidebarLink to="/transactions" icon={ArrowLeftRight}>{t('nav.transactions')}</SidebarLink>
                         <SidebarLink to="/transfer" icon={CreditCard}>{t('nav.transfer')}</SidebarLink>
+                        <SidebarLink to="/beneficiaries" icon={Users}>{t('nav.beneficiaries')}</SidebarLink>
                         <SidebarLink to="/settings" icon={Settings}>{t('nav.settings')}</SidebarLink>
                         {role === 'admin' && (
                             <SidebarLink to="/admin" icon={ShieldCheck}>{t('nav.admin')}</SidebarLink>

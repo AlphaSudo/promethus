@@ -3,6 +3,7 @@ package com.prometheus.account.api.controller;
 import com.prometheus.account.api.dto.AccountRequest.*;
 import com.prometheus.account.api.dto.AccountResponseDto.*;
 import com.prometheus.account.application.service.AccountCommand.*;
+import com.prometheus.account.application.service.AccountResponse.*;
 import com.prometheus.account.application.service.AccountService;
 import com.prometheus.account.domain.model.AccountId;
 import com.prometheus.account.domain.model.Currency;
@@ -108,6 +109,42 @@ public class AccountController {
         var dto = AccountDetailsDto.from(response);
 
         return ResponseEntity.ok(dto);
+    }
+
+    /**
+     * List all accounts for the given owner (multi-account) with preferences.
+     */
+    @GetMapping("/owner/{ownerId}/list")
+    @Operation(summary = "List accounts by owner", description = "Returns all accounts for the owner with preferences")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    public ResponseEntity<java.util.List<AccountSummaryDto>> listAccountsByOwner(@PathVariable String ownerId) {
+        log.info("Listing accounts for owner: {}", ownerId);
+        var list = accountService.listAccountsByOwner(ownerId);
+        var dtos = list.stream().map(AccountSummaryDto::from).toList();
+        return ResponseEntity.ok(dtos);
+    }
+
+    /**
+     * Update account preferences (nickname, color, is_primary).
+     */
+    @PatchMapping("/{accountId}/preferences")
+    @Operation(summary = "Update account preferences", description = "Updates display preferences for an account")
+    @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
+    public ResponseEntity<Void> updateAccountPreferences(
+            @PathVariable String accountId,
+            @RequestBody UpdateAccountPreferencesRequest request) {
+        log.info("Updating preferences for account: {}", accountId);
+        var details = accountService.getAccountDetails(AccountId.from(accountId));
+        var command = new UpdateAccountPreferencesCommand(
+                AccountId.from(accountId),
+                details.ownerId(),
+                request.nickname(),
+                request.colorHex(),
+                request.isPrimary(),
+                request.dailyLimit(),
+                request.monthlyLimit());
+        accountService.updateAccountPreferences(command);
+        return ResponseEntity.noContent().build();
     }
 
     /**

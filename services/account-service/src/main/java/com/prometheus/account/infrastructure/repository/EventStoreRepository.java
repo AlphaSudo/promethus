@@ -6,6 +6,8 @@ import com.prometheus.account.domain.model.AccountId;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -77,11 +79,18 @@ public interface EventStoreRepository {
     long getCurrentVersion(AccountId accountId);
 
     /**
-     * Find an account ID by the owner's ID.
-     * Searches for AccountCreatedEvent in the event store where ownerId matches.
+     * Find an account ID by the owner's ID (first account only).
      * 
      * @param ownerId The owner's unique identifier (from JWT sub claim)
      * @return The account ID if found, or null if no account exists for this owner
      */
     String findAccountIdByOwnerId(String ownerId);
+
+    /**
+     * Find all account IDs for the given owner (for multi-account listing).
+     * 
+     * @param ownerId The owner's unique identifier
+     * @return List of account IDs in creation order
+     */
+    List<UUID> findAccountIdsByOwnerId(String ownerId);
 }

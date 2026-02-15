@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useAuth } from 'react-oidc-context';
 import { bankingApi } from '../lib/api';
 import type { CreateAccountRequest, DepositRequest, WithdrawRequest, TransferRequest } from '../lib/types';
 
@@ -28,11 +29,13 @@ export function useTransactions(accountId: string, page = 0) {
 
 export function useBankingMutations() {
     const queryClient = useQueryClient();
+    const ownerId = useAuth().user?.profile?.sub ?? '';
 
     const createAccount = useMutation({
         mutationFn: (data: CreateAccountRequest) => bankingApi.createAccount(data),
         onSuccess: () => {
-            // Invalidate queries or update cache
+            queryClient.invalidateQueries({ queryKey: ['accounts', ownerId] });
+            queryClient.invalidateQueries({ queryKey: ['userAccount', ownerId] });
         },
     });
 
@@ -43,6 +46,7 @@ export function useBankingMutations() {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.accountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.accountId, 0) });
             queryClient.invalidateQueries({ queryKey: ['userAccount'] });
+            queryClient.invalidateQueries({ queryKey: ['accounts', ownerId] });
         },
     });
 
@@ -53,6 +57,7 @@ export function useBankingMutations() {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.accountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.accountId, 0) });
             queryClient.invalidateQueries({ queryKey: ['userAccount'] });
+            queryClient.invalidateQueries({ queryKey: ['accounts', ownerId] });
         },
     });
 
@@ -63,6 +68,7 @@ export function useBankingMutations() {
             queryClient.invalidateQueries({ queryKey: bankingKeys.account(variables.fromAccountId) });
             queryClient.invalidateQueries({ queryKey: bankingKeys.transactions(variables.fromAccountId, 0) });
             queryClient.invalidateQueries({ queryKey: ['userAccount'] });
+            queryClient.invalidateQueries({ queryKey: ['accounts', ownerId] });
         },
     });
 

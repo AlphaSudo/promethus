@@ -1,5 +1,6 @@
 package com.prometheus.account.api.dto;
 
+import com.prometheus.account.application.service.AccountResponse.AccountSummaryResponse;
 import com.prometheus.account.application.service.AccountResponse.*;
 import com.prometheus.account.domain.model.AccountStatus;
 import com.prometheus.account.domain.model.Currency;
@@ -176,6 +177,35 @@ public class AccountResponseDto {
                     response.size(),
                     response.totalElements(),
                     response.totalPages());
+        }
+    }
+
+    /**
+     * Account summary with preferences (for list-by-owner).
+     */
+    public record AccountSummaryDto(
+            String accountId,
+            String ownerId,
+            Currency currency,
+            String accountType,
+            AccountStatus status,
+            String balance,
+            long version,
+            String nickname,
+            String colorHex,
+            boolean isPrimary) {
+        public static AccountSummaryDto from(AccountSummaryResponse response) {
+            return new AccountSummaryDto(
+                    response.accountId(),
+                    response.ownerId(),
+                    response.currency(),
+                    response.accountType(),
+                    response.status(),
+                    response.balance().toFormattedString(),
+                    response.version(),
+                    response.nickname(),
+                    response.colorHex(),
+                    response.isPrimary());
         }
     }
 }

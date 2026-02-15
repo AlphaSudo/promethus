@@ -104,4 +104,20 @@ public sealed interface AccountResponse {
                         long totalElements,
                         int totalPages) implements AccountResponse {
         }
+
+        /**
+         * Account summary with preferences (for list-by-owner).
+         */
+        record AccountSummaryResponse(
+                        String accountId,
+                        String ownerId,
+                        Currency currency,
+                        String accountType,
+                        AccountStatus status,
+                        Money balance,
+                        long version,
+                        String nickname,
+                        String colorHex,
+                        boolean isPrimary) implements AccountResponse {
+        }
 }

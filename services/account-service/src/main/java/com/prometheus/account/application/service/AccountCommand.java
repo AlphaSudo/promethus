@@ -117,4 +117,17 @@ public sealed interface AccountCommand {
             }
         }
     }
+
+    /**
+     * Command to update account display preferences (nickname, color, is_primary).
+     */
+    record UpdateAccountPreferencesCommand(
+            AccountId accountId,
+            String ownerId,
+            String nickname,
+            String colorHex,
+            Boolean isPrimary,
+            java.math.BigDecimal dailyLimit,
+            java.math.BigDecimal monthlyLimit) implements AccountCommand {
+    }
 }

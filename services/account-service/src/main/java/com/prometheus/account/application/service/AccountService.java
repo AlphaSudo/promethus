@@ -4,7 +4,9 @@ import com.prometheus.account.application.service.AccountCommand.*;
 import com.prometheus.account.application.service.AccountResponse.*;
 import com.prometheus.account.domain.model.Account;
 import com.prometheus.account.domain.model.AccountId;
+import com.prometheus.account.domain.model.AccountPreferences;
 import com.prometheus.account.domain.model.Money;
+import com.prometheus.account.infrastructure.repository.AccountPreferencesRepository;
 import com.prometheus.account.infrastructure.repository.BalanceCacheRepository;
 import com.prometheus.account.infrastructure.repository.EventStoreRepository;
 import com.prometheus.account.infrastructure.service.IdempotencyService;
@@ -36,14 +38,17 @@ public class AccountService {
         private final EventStoreRepository eventStore;
         private final BalanceCacheRepository balanceCache;
         private final IdempotencyService idempotency;
+        private final AccountPreferencesRepository accountPreferencesRepository;
 
         public AccountService(
                         EventStoreRepository eventStore,
                         BalanceCacheRepository balanceCache,
-                        IdempotencyService idempotency) {
+                        IdempotencyService idempotency,
+                        AccountPreferencesRepository accountPreferencesRepository) {
                 this.eventStore = eventStore;
                 this.balanceCache = balanceCache;
                 this.idempotency = idempotency;
+                this.accountPreferencesRepository = accountPreferencesRepository;
         }
 
         // ═══════════════════════════════════════════════════════════════════════
@@ -69,6 +74,12 @@ public class AccountService {
 
                 // Cache the initial balance
                 balanceCache.cache(account.getId(), account.getBalance());
+
+                // Create account preferences (first account per owner is primary)
+                var accountIds = eventStore.findAccountIdsByOwnerId(command.ownerId());
+                boolean isPrimary = accountIds.size() == 1;
+                accountPreferencesRepository.insert(
+                        AccountPreferences.defaultFor(account.getId().value(), command.ownerId(), isPrimary));
 
                 log.info("Created account: {}", account.getId());
 
@@ -294,6 +305,7 @@ public class AccountService {
 
         /**
          * Find an account by owner ID (from JWT sub claim).
+         * Returns the first account for the owner (e.g. for backward compatibility).
          * 
          * @return Account details if found, null if no account exists for this owner
          */
@@ -304,6 +316,63 @@ public class AccountService {
                         return null;
                 }
                 return getAccountDetails(AccountId.from(accountIdStr));
+        }
+
+        /**
+         * List all accounts for the given owner with preferences (for multi-account UI).
+         */
+        @Transactional(readOnly = true)
+        public java.util.List<AccountResponse.AccountSummaryResponse> listAccountsByOwner(String ownerId) {
+                var prefsList = accountPreferencesRepository.findByOwnerId(ownerId);
+                if (prefsList.isEmpty()) {
+                        return java.util.List.of();
+                }
+                var result = new java.util.ArrayList<AccountResponse.AccountSummaryResponse>();
+                for (AccountPreferences prefs : prefsList) {
+                        AccountId aid = new AccountId(prefs.accountId());
+                        if (!eventStore.exists(aid)) {
+                                continue;
+                        }
+                        AccountDetailsResponse details = getAccountDetails(aid);
+                        result.add(new AccountResponse.AccountSummaryResponse(
+                                details.accountId(),
+                                details.ownerId(),
+                                details.currency(),
+                                details.accountType(),
+                                details.status(),
+                                details.balance(),
+                                details.version(),
+                                prefs.nickname(),
+                                prefs.colorHex(),
+                                prefs.isPrimary()));
+                }
+                return result;
+        }
+
+        /**
+         * Update account display preferences (nickname, color, is_primary).
+         */
+        @Transactional
+        public void updateAccountPreferences(AccountCommand.UpdateAccountPreferencesCommand command) {
+                AccountPreferences current = accountPreferencesRepository.findByAccountId(command.accountId())
+                                .orElseThrow(() -> new com.prometheus.account.domain.exception.AccountNotFoundException(command.accountId()));
+                String nickname = command.nickname() != null ? command.nickname() : current.nickname();
+                String colorHex = command.colorHex() != null ? command.colorHex() : current.colorHex();
+                boolean isPrimary = command.isPrimary() != null ? command.isPrimary() : current.isPrimary();
+                java.math.BigDecimal dailyLimit = command.dailyLimit() != null ? command.dailyLimit() : current.dailyLimit();
+                java.math.BigDecimal monthlyLimit = command.monthlyLimit() != null ? command.monthlyLimit() : current.monthlyLimit();
+                AccountPreferences updated = new AccountPreferences(
+                        command.accountId().value(),
+                        command.ownerId(),
+                        nickname,
+                        colorHex,
+                        isPrimary,
+                        dailyLimit,
+                        monthlyLimit);
+                accountPreferencesRepository.update(updated);
+                if (isPrimary) {
+                        accountPreferencesRepository.setPrimaryAccount(command.accountId(), command.ownerId());
+                }
         }
 
         /**

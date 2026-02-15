@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { useTransactions } from '../hooks/useBanking';
 import { useUserAccount } from '../hooks/useUserAccount';
+import { useActiveAccount } from '../hooks/useAccounts';
 import { TransactionTable } from '../components/TransactionTable';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export const Transactions = () => {
     const { t } = useTranslation();
-    const { accountId, isLoading: accountLoading } = useUserAccount();
+    const { accountId: userAccountId } = useUserAccount();
+    const { accountId: activeAccountId } = useActiveAccount();
+    const accountId = activeAccountId || userAccountId;
     const [page, setPage] = useState(0);
 
     const { data, isLoading } = useTransactions(accountId, page);
 
-    if (accountLoading) {
+    if (!accountId) {
         return (
             <div className="text-center py-20 text-gray-400 font-cyber">
                 {t('common.loading')}

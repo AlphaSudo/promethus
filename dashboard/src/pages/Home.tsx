@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTransactions, useBankingMutations } from '../hooks/useBanking';
 import { useUserAccount } from '../hooks/useUserAccount';
+import { useActiveAccount } from '../hooks/useAccounts';
 import { TransactionTable } from '../components/TransactionTable';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
@@ -22,8 +23,12 @@ export const Home = () => {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
 
-    // Auto-resolve account from JWT — no manual ID entry
-    const { account, accountId, isLoading: accountLoading, error: accountError } = useUserAccount();
+    // Multi-account: use active (selected) account, fallback to single account from JWT
+    const { account: userAccount, accountId: userAccountId, isLoading: userAccountLoading, error: accountError } = useUserAccount();
+    const { activeAccount, accountId: activeAccountId } = useActiveAccount();
+    const accountId = activeAccountId || userAccountId;
+    const account = activeAccount ?? userAccount;
+    const accountLoading = userAccountLoading;
 
     // Modals state
     const [activeModal, setActiveModal] = useState<'deposit' | 'withdraw' | null>(null);

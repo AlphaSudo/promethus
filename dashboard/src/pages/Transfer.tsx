@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useBankingMutations } from '../hooks/useBanking';
 import { useUserAccount } from '../hooks/useUserAccount';
+import { useActiveAccount } from '../hooks/useAccounts';
+import { useBeneficiaries } from '../hooks/useBeneficiaries';
 import { Input } from '../components/ui/Input';
 import { PageSkeleton } from '../components/ui/Skeleton';
 import { useNavigate } from 'react-router-dom';
@@ -12,13 +14,19 @@ import { toast } from 'sonner';
 import { Currency } from '../lib/types';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OTHER_RECIPIENT = '__other__';
 
 export const Transfer = () => {
     const navigate = useNavigate();
     const { t } = useTranslation();
-    const { account, accountId, isLoading: accountLoading } = useUserAccount();
+    const { account: userAccount, accountId: userAccountId } = useUserAccount();
+    const { activeAccount, accountId: activeAccountId } = useActiveAccount();
+    const accountId = activeAccountId || userAccountId;
+    const account = activeAccount ?? userAccount;
+    const { beneficiaries } = useBeneficiaries();
     const { transfer } = useBankingMutations();
 
+    const [recipientMode, setRecipientMode] = useState<string>(OTHER_RECIPIENT);
     const [toAccountId, setToAccountId] = useState('');
     const [amount, setAmount] = useState('');
     const [description, setDescription] = useState('');
@@ -26,18 +34,21 @@ export const Transfer = () => {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
 
-    if (accountLoading) {
+    const effectiveToAccountId = recipientMode === OTHER_RECIPIENT ? toAccountId.trim() : (recipientMode !== '' ? recipientMode : '');
+
+    if (!account) {
         return <PageSkeleton />;
     }
 
     const validateForm = (): boolean => {
         const errors: Record<string, string> = {};
+        const toId = effectiveToAccountId;
 
-        if (!toAccountId.trim()) {
+        if (!toId) {
             errors.toAccountId = t('validation.recipientRequired');
-        } else if (!UUID_REGEX.test(toAccountId.trim())) {
+        } else if (!UUID_REGEX.test(toId)) {
             errors.toAccountId = t('validation.recipientFormat');
-        } else if (toAccountId.trim() === accountId) {
+        } else if (toId === accountId) {
             errors.toAccountId = 'Cannot transfer to yourself';
         }
 
@@ -63,7 +74,7 @@ export const Transfer = () => {
                 fromAccountId: accountId,
                 data: {
                     fromAccountId: accountId,
-                    toAccountId: toAccountId.trim(),
+                    toAccountId: effectiveToAccountId,
                     amount: amountNum.toFixed(2),
                     currency: (account?.currency || Currency.USD) as Currency,
                     transactionId: crypto.randomUUID(),
@@ -74,7 +85,7 @@ export const Transfer = () => {
             toast.success(t('toast.transferSuccess'), {
                 description: t('toast.transferSuccessDesc', {
                     amount: `$${amountNum.toFixed(2)}`,
-                    recipient: toAccountId.trim().substring(0, 8) + '...'
+                    recipient: effectiveToAccountId.substring(0, 8) + '...'
                 }),
                 duration: 4000,
             });
@@ -122,14 +133,39 @@ export const Transfer = () => {
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-blue/5 rounded-full blur-3xl -z-10" />
 
                 <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
-                    <Input
-                        label={t('transfer.recipient')}
-                        value={toAccountId}
-                        onChange={(e) => { setToAccountId(e.target.value); setFieldErrors(prev => ({ ...prev, toAccountId: '' })); }}
-                        className="font-mono"
-                        error={fieldErrors.toAccountId}
-                        autoFocus
-                    />
+                    <div>
+                        <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Send to</label>
+                        <select
+                            value={recipientMode}
+                            onChange={(e) => {
+                                const v = e.target.value;
+                                setRecipientMode(v);
+                                if (v !== OTHER_RECIPIENT) setToAccountId(v);
+                                setFieldErrors(prev => ({ ...prev, toAccountId: '' }));
+                            }}
+                            className="w-full rounded-xl border px-3 py-2.5 font-mono"
+                            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
+                        >
+                            <option value="">— Select beneficiary —</option>
+                            {beneficiaries.map((b) => (
+                                <option key={b.id} value={b.targetAccountId}>{b.name} ({b.targetAccountId.slice(0, 8)}…)</option>
+                            ))}
+                            <option value={OTHER_RECIPIENT}>Other (enter account ID)</option>
+                        </select>
+                        {recipientMode === OTHER_RECIPIENT && (
+                            <Input
+                                label={t('transfer.recipient')}
+                                value={toAccountId}
+                                onChange={(e) => { setToAccountId(e.target.value); setFieldErrors(prev => ({ ...prev, toAccountId: '' })); }}
+                                className="font-mono mt-2"
+                                error={fieldErrors.toAccountId}
+                                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                            />
+                        )}
+                        {fieldErrors.toAccountId && recipientMode !== OTHER_RECIPIENT && (
+                            <p className="text-sm text-red-400 mt-1">{fieldErrors.toAccountId}</p>
+                        )}
+                    </div>
 
                     <Input
                         label={t('transfer.amount')}

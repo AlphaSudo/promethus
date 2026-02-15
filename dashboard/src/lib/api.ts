@@ -1,10 +1,15 @@
 import axios from 'axios';
 import type {
     AccountDetails,
+    AccountSummary,
+    Beneficiary,
     CreateAccountRequest,
+    CreateBeneficiaryRequest,
     DepositRequest,
     TransactionHistory,
     TransferRequest,
+    UpdateAccountPreferencesRequest,
+    UpdateBeneficiaryRequest,
     WithdrawRequest
 } from './types';
 
@@ -162,5 +167,51 @@ export const bankingApi = {
             description: data.description || 'Transfer',
         });
         return response.data;
-    }
+    },
+
+    listAccountsByOwner: async (ownerId: string): Promise<AccountSummary[]> => {
+        const response = await api.get<AccountSummary[]>(`/accounts/owner/${ownerId}/list`);
+        return response.data;
+    },
+
+    updateAccountPreferences: async (accountId: string, data: UpdateAccountPreferencesRequest) => {
+        await api.patch(`/accounts/${accountId}/preferences`, data);
+    },
+};
+
+/** Beneficiaries API (saved recipients). */
+export const beneficiariesApi = {
+    list: async (ownerId: string): Promise<Beneficiary[]> => {
+        const response = await api.get<Beneficiary[]>(`/owners/${ownerId}/beneficiaries`);
+        return response.data;
+    },
+
+    get: async (ownerId: string, id: string): Promise<Beneficiary> => {
+        const response = await api.get<Beneficiary>(`/owners/${ownerId}/beneficiaries/${id}`);
+        return response.data;
+    },
+
+    create: async (ownerId: string, data: CreateBeneficiaryRequest): Promise<Beneficiary> => {
+        const response = await api.post<Beneficiary>(`/owners/${ownerId}/beneficiaries`, {
+            name: data.name,
+            targetAccountId: data.targetAccountId,
+            accountNumber: data.accountNumber ?? null,
+            beneficiaryGroup: data.beneficiaryGroup ?? 'OTHER',
+        });
+        return response.data;
+    },
+
+    update: async (ownerId: string, id: string, data: UpdateBeneficiaryRequest): Promise<Beneficiary> => {
+        const response = await api.put<Beneficiary>(`/owners/${ownerId}/beneficiaries/${id}`, data);
+        return response.data;
+    },
+
+    delete: async (ownerId: string, id: string): Promise<void> => {
+        await api.delete(`/owners/${ownerId}/beneficiaries/${id}`);
+    },
+
+    verify: async (ownerId: string, id: string): Promise<Beneficiary> => {
+        const response = await api.post<Beneficiary>(`/owners/${ownerId}/beneficiaries/${id}/verify`);
+        return response.data;
+    },
 };

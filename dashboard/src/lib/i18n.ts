@@ -18,8 +18,10 @@ const resources = {
 
             // Dashboard
             'nav.dashboard': 'Dashboard',
+            'nav.accounts': 'Accounts',
             'nav.transactions': 'Transactions',
             'nav.transfer': 'Transfer',
+            'nav.beneficiaries': 'Beneficiaries',
             'nav.settings': 'Settings',
             'nav.admin': 'Admin Panel',
             'nav.signout': 'Sign Out',
@@ -150,8 +152,10 @@ const resources = {
 
             // Dashboard
             'nav.dashboard': 'لوحة التحكم',
+            'nav.accounts': 'الحسابات',
             'nav.transactions': 'المعاملات',
             'nav.transfer': 'تحويل',
+            'nav.beneficiaries': 'المستفيدون',
             'nav.settings': 'الإعدادات',
             'nav.admin': 'لوحة الإدارة',
             'nav.signout': 'تسجيل الخروج',
