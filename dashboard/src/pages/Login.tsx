@@ -4,8 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../lib/theme';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogIn, UserPlus, Zap, Eye, EyeOff, Sun, Moon, Languages, ArrowLeft, Loader2, Mail, Lock, User } from 'lucide-react';
+import {
+    LogIn, UserPlus, Zap, Eye, EyeOff, Sun, Moon,
+    Languages, ArrowLeft, Loader2, Mail, Lock, User
+} from 'lucide-react';
 import clsx from 'clsx';
+
+import { casdoorLogin, casdoorSignup, storeTokensForOidc } from '../lib/casdoor';
 
 type AuthTab = 'signin' | 'signup';
 
@@ -20,11 +25,11 @@ export const Login = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
-    // Sign In fields
+    // Sign-In fields
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
-    // Sign Up fields
+    // Sign-Up fields
     const [signupName, setSignupName] = useState('');
     const [signupEmail, setSignupEmail] = useState('');
     const [signupPassword, setSignupPassword] = useState('');
@@ -43,27 +48,35 @@ export const Login = () => {
         i18n.changeLanguage(i18n.language === 'ar' ? 'en' : 'ar');
     };
 
-    // Use OIDC redirect flow — this triggers Casdoor login
-    // but we provide a beautiful themed page as the intermediary
+    // ── Direct Login (no redirect!) ──────────────────────────────────
     const handleSignIn = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+
+        if (!email.trim() || !password.trim()) {
+            setError(t('auth.loginFailed'));
+            return;
+        }
+
         setIsLoading(true);
 
         try {
-            // Use the OIDC redirect flow to Casdoor
-            // Pass login_hint so Casdoor pre-fills the username
-            await auth.signinRedirect({
-                extraQueryParams: {
-                    login_hint: email,
-                },
-            });
+            // Call Casdoor's API directly → get tokens
+            const tokens = await casdoorLogin(email.trim(), password);
+
+            // Store tokens so react-oidc-context picks them up
+            storeTokensForOidc(tokens);
+
+            // Hard-navigate to dashboard — AuthProvider will read sessionStorage
+            window.location.href = '/dashboard';
         } catch (err: any) {
+            console.error('Login error:', err);
             setError(err.message || t('auth.loginFailed'));
             setIsLoading(false);
         }
     };
 
+    // ── Direct Signup (no redirect!) ─────────────────────────────────
     const handleSignUp = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -78,23 +91,35 @@ export const Login = () => {
             return;
         }
 
+        if (!signupName.trim() || !signupEmail.trim()) {
+            setError(t('auth.signupFailed'));
+            return;
+        }
+
         setIsLoading(true);
 
         try {
-            // For signup, redirect to Casdoor with signup parameter
-            await auth.signinRedirect({
-                extraQueryParams: {
-                    signup: '1',
-                    login_hint: signupEmail,
-                },
-            });
+            // Call Casdoor's signup API → auto-login → get tokens
+            const tokens = await casdoorSignup(
+                signupName.trim(),
+                signupEmail.trim(),
+                signupPassword,
+            );
+
+            // Store tokens so react-oidc-context picks them up
+            storeTokensForOidc(tokens);
+
+            // Hard-navigate to dashboard
+            window.location.href = '/dashboard';
         } catch (err: any) {
+            console.error('Signup error:', err);
             setError(err.message || t('auth.signupFailed'));
             setIsLoading(false);
         }
     };
 
-    const handleQuickLogin = () => {
+    // ── Fallback: OIDC redirect (Casdoor SSO) ───────────────────────
+    const handleSsoLogin = () => {
         setIsLoading(true);
         auth.signinRedirect();
     };
@@ -357,9 +382,9 @@ export const Login = () => {
                         <span>{t('auth.orContinueWith')}</span>
                     </div>
 
-                    {/* Quick SSO Login */}
+                    {/* Fallback SSO Login (redirect-based) */}
                     <button
-                        onClick={handleQuickLogin}
+                        onClick={handleSsoLogin}
                         disabled={isLoading}
                         className="login-sso-btn"
                         id="sso-login"
