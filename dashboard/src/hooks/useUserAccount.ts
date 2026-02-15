@@ -17,8 +17,9 @@ export function useUserAccount() {
         queryKey: ['userAccount', ownerId],
         queryFn: () => bankingApi.getOrCreateAccountForOwner(ownerId, displayName),
         enabled: !!ownerId && auth.isAuthenticated,
-        retry: 2,
+        retry: 1,
         staleTime: 1000 * 60 * 10, // 10 minutes
+        gcTime: 1000 * 60 * 30, // 30 minutes
     });
 
     return {

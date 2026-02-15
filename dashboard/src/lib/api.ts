@@ -17,6 +17,8 @@ export const api = axios.create({
     // Request size limit on the client side (2MB, matching backend)
     maxContentLength: 2 * 1024 * 1024,
     maxBodyLength: 2 * 1024 * 1024,
+    // Add timeout to prevent long waits
+    timeout: 15000, // 15 seconds
 });
 
 let errorHandler: ((msg: string) => void) | null = null;
@@ -108,26 +110,12 @@ export const bankingApi = {
     },
 
     /**
-     * Try to get an account for the given owner. If none exists, create one.
-     * This is called automatically after OIDC login so the user never has to enter an account ID.
+     * Get account for the given owner from the backend.
+     * The backend now auto-creates an account if one doesn't exist.
      */
     getOrCreateAccountForOwner: async (ownerId: string, _displayName: string): Promise<AccountDetails> => {
-        try {
-            // Try to find existing account by owner
-            const response = await api.get<AccountDetails>(`/accounts/owner/${ownerId}`);
-            return response.data;
-        } catch (err: any) {
-            if (err.response?.status === 404) {
-                // No account yet — auto-create one
-                const newAccount = await api.post<AccountDetails>('/accounts', {
-                    ownerId,
-                    currency: 'USD',
-                    accountType: 'CHECKING',
-                });
-                return newAccount.data;
-            }
-            throw err;
-        }
+        const response = await api.get<AccountDetails>(`/accounts/owner/${ownerId}`);
+        return response.data;
     },
 
     getBalance: async (accountId: string) => {

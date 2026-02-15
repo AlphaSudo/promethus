@@ -4,12 +4,22 @@ import { useTheme } from '../lib/theme';
 import { motion } from 'framer-motion';
 import { Shield, Zap, Globe, Sun, Moon, Languages, LogIn, ChevronRight } from 'lucide-react';
 import clsx from 'clsx';
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export const Landing = () => {
     const auth = useAuth();
     const { t, i18n } = useTranslation();
     const { theme, toggleTheme } = useTheme();
     const isRTL = i18n.language === 'ar';
+    const navigate = useNavigate();
+
+    // Redirect to dashboard if already authenticated
+    useEffect(() => {
+        if (auth.isAuthenticated && !auth.isLoading) {
+            navigate('/dashboard');
+        }
+    }, [auth.isAuthenticated, auth.isLoading, navigate]);
 
     const toggleLanguage = () => {
         const newLang = i18n.language === 'ar' ? 'en' : 'ar';
@@ -17,7 +27,7 @@ export const Landing = () => {
     };
 
     const handleLogin = () => {
-        auth.signinRedirect();
+        navigate('/login');
     };
 
     const features = [

@@ -8,14 +8,18 @@ import { Navigate } from 'react-router-dom';
 export const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     const auth = useAuth();
 
-    if (auth.isLoading) {
+    // Quick check - if not loading and not authenticated, redirect immediately
+    if (!auth.isLoading && !auth.isAuthenticated) {
+        return <Navigate to="/" replace />;
+    }
+
+    // If still loading or not authenticated, show loading or redirect
+    if (auth.isLoading || !auth.isAuthenticated) {
         return (
             <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--bg-primary)' }}>
-                <div className="relative w-24 h-24">
+                <div className="relative w-16 h-16">
                     <div className="absolute inset-0 border-4 border-neon-blue/20 rounded-full animate-[spin_3s_linear_infinite]" />
                     <div className="absolute inset-0 border-t-4 border-neon-blue rounded-full animate-[spin_1.5s_linear_infinite]" />
-                    <div className="absolute inset-4 border-4 border-neon-purple/20 rounded-full animate-[spin_2s_linear_infinite_reverse]" />
-                    <div className="absolute inset-4 border-t-4 border-neon-purple rounded-full animate-[spin_1s_linear_infinite_reverse]" />
                 </div>
             </div>
         );
@@ -29,10 +33,6 @@ export const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
                 <a href="/" className="text-neon-blue hover:underline text-sm">Back to Home</a>
             </div>
         );
-    }
-
-    if (!auth.isAuthenticated) {
-        return <Navigate to="/welcome" replace />;
     }
 
     return <>{children}</>;

@@ -5,6 +5,7 @@ import com.prometheus.account.api.dto.AccountResponseDto.*;
 import com.prometheus.account.application.service.AccountCommand.*;
 import com.prometheus.account.application.service.AccountService;
 import com.prometheus.account.domain.model.AccountId;
+import com.prometheus.account.domain.model.Currency;
 import com.prometheus.account.domain.model.Money;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -65,17 +66,28 @@ public class AccountController {
     /**
      * Get account by owner ID (from JWT sub claim).
      * Used for auto-account resolution after login.
+     * If no account exists, automatically creates one with default settings.
      */
     @GetMapping("/owner/{ownerId}")
-    @Operation(summary = "Get account by owner ID", description = "Finds an account associated with the given owner ID")
+    @Operation(summary = "Get account by owner ID", description = "Finds or creates an account associated with the given owner ID")
     @PreAuthorize("hasAnyRole('USER', 'STAFF', 'ADMIN')")
     public ResponseEntity<AccountDetailsDto> getAccountByOwner(@PathVariable String ownerId) {
 
         log.info("Looking up account for owner: {}", ownerId);
 
         var response = accountService.getAccountByOwnerId(ownerId);
+
+        // If no account exists, automatically create one
         if (response == null) {
-            return ResponseEntity.notFound().build();
+            log.info("No account found for owner {}, creating new account", ownerId);
+            var createCommand = new CreateAccountCommand(
+                    ownerId,
+                    Currency.USD, // Default currency
+                    "CHECKING"); // Default account type
+            accountService.createAccount(createCommand);
+
+            // Now fetch the full details
+            response = accountService.getAccountByOwnerId(ownerId);
         }
 
         var dto = AccountDetailsDto.from(response);

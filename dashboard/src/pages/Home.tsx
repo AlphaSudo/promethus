@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ArrowUpRight, ArrowDownLeft, Wallet, TrendingUp, LogOut, AlertCircle } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, Wallet, TrendingUp, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from 'react-oidc-context';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { useTransactions, useBankingMutations } from '../hooks/useBanking';
 import { useUserAccount } from '../hooks/useUserAccount';
 import { TransactionTable } from '../components/TransactionTable';
@@ -12,15 +13,14 @@ import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { BalanceCardSkeleton, TransactionListSkeleton } from '../components/ui/Skeleton';
 import clsx from 'clsx';
-import { useNavigate } from 'react-router-dom';
 import { Currency } from '../lib/types';
 import { setAuthToken } from '../lib/api';
 
 export const Home = () => {
     const auth = useAuth();
-    const navigate = useNavigate();
     const { t } = useTranslation();
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
 
     // Auto-resolve account from JWT — no manual ID entry
     const { account, accountId, isLoading: accountLoading, error: accountError } = useUserAccount();
@@ -157,9 +157,6 @@ export const Home = () => {
                     <div className="hidden lg:block px-4 py-2 rounded-full border border-neon-green/20 bg-neon-green/5 text-neon-green text-sm font-mono animate-pulse">
                         ● {t('home.systemOnline')}
                     </div>
-                    <button onClick={handleLogout} className="p-2 hover:bg-white/5 rounded-lg text-gray-500 hover:text-red-400 transition-colors" title={t('nav.signout')}>
-                        <LogOut className="w-5 h-5" />
-                    </button>
                 </div>
             </div>
 

@@ -36,7 +36,7 @@ const SidebarLink = ({ to, icon: Icon, children }: { to: string; icon: any; chil
                 )
             }
         >
-            <Icon className="w-5 h-5 group-hover:drop-shadow-[0_0_5px_currentColor] transition-all" />
+            <Icon className="w-5 h-5 group-hover:drop-shadow-[0_0_5px_currentColor] transition-all flex-shrink-0" />
             <span className="font-medium tracking-wide font-cyber">{children}</span>
         </NavLink>
     );
@@ -57,20 +57,26 @@ export const DashboardLayout = () => {
     };
 
     const handleLogout = async () => {
+        // First clear local state and redirect to welcome
         setAuthToken(null);
         queryClient.clear();
+        // Then trigger OIDC logout
         await auth.signoutRedirect();
     };
 
     return (
-        <div className={clsx("flex min-h-screen bg-cyber-black text-white selection:bg-neon-green/30", isRTL && "flex-row-reverse")} dir={isRTL ? 'rtl' : 'ltr'}>
+        <div className="flex min-h-screen" dir={isRTL ? 'rtl' : 'ltr'} style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
             {/* Mobile Menu Button */}
             <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className={clsx(
-                    "lg:hidden fixed top-4 z-50 p-2 bg-cyber-gray/80 backdrop-blur-md rounded-lg border border-white/10 text-neon-blue",
-                    isRTL ? "left-4" : "right-4"
-                )}
+                className="lg:hidden fixed top-4 z-50 p-2 backdrop-blur-md rounded-lg"
+                style={{
+                    [isRTL ? 'left' : 'right']: '1rem',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderColor: 'var(--border-primary)',
+                    color: 'var(--accent-blue)',
+                    border: '1px solid var(--border-primary)',
+                }}
             >
                 {isMobileMenuOpen ? <X /> : <Menu />}
             </button>
@@ -78,25 +84,29 @@ export const DashboardLayout = () => {
             {/* Sidebar */}
             <aside
                 className={clsx(
-                    "fixed inset-y-0 z-40 w-72 bg-cyber-black/90 backdrop-blur-xl border-r border-white/5 transform transition-transform duration-300 lg:translate-x-0 lg:static",
-                    isRTL ? "right-0 border-r-0 border-l border-white/5" : "left-0",
+                    "fixed inset-y-0 z-40 w-72 backdrop-blur-xl transform transition-transform duration-300 lg:translate-x-0 lg:static",
                     isMobileMenuOpen ? "translate-x-0" : (isRTL ? "translate-x-full" : "-translate-x-full")
                 )}
+                style={{
+                    backgroundColor: 'var(--bg-secondary)',
+                    [isRTL ? 'right' : 'left']: 0,
+                    [isRTL ? 'borderLeft' : 'borderRight']: '1px solid var(--border-primary)',
+                }}
             >
                 <div className="h-full flex flex-col p-6 relative overflow-hidden">
                     {/* Background Glow Effect */}
                     <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-neon-blue/5 to-transparent pointer-events-none" />
 
                     {/* Logo */}
-                    <div className="flex items-center gap-3 mb-10 relative z-10 pl-2">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center shadow-[0_0_15px_rgba(0,243,255,0.5)]">
+                    <div className="flex items-center gap-3 mb-10 relative z-10">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center shadow-[0_0_15px_rgba(0,243,255,0.5)] flex-shrink-0">
                             <Zap className="text-white w-6 h-6 fill-current" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <h1 className="text-2xl font-bold font-cyber tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400">
                                 PROMETHEUS
                             </h1>
-                            <p className="text-xs text-neon-blue font-mono tracking-widest uppercase opacity-80">
+                            <p className="text-xs font-mono tracking-widest uppercase opacity-80" style={{ color: 'var(--accent-blue)' }}>
                                 Cyber Banking
                             </p>
                         </div>
@@ -104,7 +114,7 @@ export const DashboardLayout = () => {
 
                     {/* Navigation */}
                     <nav className="space-y-2 flex-1 relative z-10">
-                        <SidebarLink to="/" icon={LayoutDashboard}>{t('nav.dashboard')}</SidebarLink>
+                        <SidebarLink to="/dashboard" icon={LayoutDashboard}>{t('nav.dashboard')}</SidebarLink>
                         <SidebarLink to="/transactions" icon={ArrowLeftRight}>{t('nav.transactions')}</SidebarLink>
                         <SidebarLink to="/transfer" icon={CreditCard}>{t('nav.transfer')}</SidebarLink>
                         <SidebarLink to="/settings" icon={Settings}>{t('nav.settings')}</SidebarLink>
@@ -117,7 +127,12 @@ export const DashboardLayout = () => {
                     <div className="flex gap-2 mb-4 relative z-10">
                         <button
                             onClick={toggleLanguage}
-                            className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:border-white/10 transition-all text-xs"
+                            className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl border text-xs transition-all"
+                            style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-primary)',
+                                color: 'var(--text-secondary)',
+                            }}
                             id="sidebar-language-toggle"
                         >
                             <Languages className="w-3.5 h-3.5" />
@@ -125,7 +140,12 @@ export const DashboardLayout = () => {
                         </button>
                         <button
                             onClick={toggleTheme}
-                            className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:border-white/10 transition-all text-xs"
+                            className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl border text-xs transition-all"
+                            style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-primary)',
+                                color: 'var(--text-secondary)',
+                            }}
                             id="sidebar-theme-toggle"
                         >
                             {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -134,18 +154,24 @@ export const DashboardLayout = () => {
                     </div>
 
                     {/* User Profile */}
-                    <div className="pt-6 border-t border-white/5 relative z-10">
-                        <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:border-neon-green/30 transition-colors group">
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-neon-green to-emerald-600 border-2 border-cyber-black shadow-lg flex items-center justify-center text-white font-cyber text-sm font-bold">
+                    <div className="pt-6 relative z-10" style={{ borderTop: '1px solid var(--border-primary)' }}>
+                        <div
+                            className="flex items-center gap-3 p-3 rounded-xl border transition-colors group"
+                            style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-primary)',
+                            }}
+                        >
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-neon-green to-emerald-600 border-2 shadow-lg flex items-center justify-center text-white font-cyber text-sm font-bold flex-shrink-0" style={{ borderColor: 'var(--bg-primary)' }}>
                                 {(auth.user?.profile.name?.[0] || 'U').toUpperCase()}
                             </div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-white group-hover:text-neon-green transition-colors font-cyber truncate">
+                                <p className="text-sm font-medium font-cyber truncate" style={{ color: 'var(--text-primary)' }}>
                                     {auth.user?.profile.name || 'User'}
                                 </p>
-                                <p className="text-xs text-gray-500 truncate">{auth.user?.profile.email || ''}</p>
+                                <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{auth.user?.profile.email || ''}</p>
                             </div>
-                            <button onClick={handleLogout} title={t('nav.signout')}>
+                            <button onClick={handleLogout} title={t('nav.signout')} className="flex-shrink-0">
                                 <LogOut className="w-4 h-4 text-gray-400 group-hover:text-red-400 transition-colors" />
                             </button>
                         </div>

@@ -105,6 +105,24 @@ const resources = {
             'validation.recipientRequired': 'Recipient account ID is required',
             'validation.recipientFormat': 'Invalid account ID format (UUID required)',
 
+            // Auth
+            'auth.signIn': 'Sign In',
+            'auth.signUp': 'Sign Up',
+            'auth.emailOrUsername': 'Email or Username',
+            'auth.email': 'Email Address',
+            'auth.password': 'Password',
+            'auth.confirmPassword': 'Confirm Password',
+            'auth.fullName': 'Full Name',
+            'auth.createAccount': 'Create Account',
+            'auth.orContinueWith': 'or continue with',
+            'auth.ssoLogin': 'Casdoor SSO',
+            'auth.brandSubtitle': 'Cyber Banking Platform',
+            'auth.securedBy': 'Secured by Casdoor · OAuth2 · PKCE',
+            'auth.loginFailed': 'Login failed. Please try again.',
+            'auth.signupFailed': 'Sign up failed. Please try again.',
+            'auth.passwordMismatch': 'Passwords do not match',
+            'auth.passwordTooShort': 'Password must be at least 6 characters',
+
             // Common
             'common.loading': 'Loading...',
             'common.error': 'Error',
@@ -218,6 +236,24 @@ const resources = {
             'validation.amountPositive': 'يجب أن يكون المبلغ أكبر من الصفر',
             'validation.recipientRequired': 'رقم حساب المستلم مطلوب',
             'validation.recipientFormat': 'صيغة رقم الحساب غير صحيحة (UUID مطلوب)',
+
+            // Auth
+            'auth.signIn': 'تسجيل الدخول',
+            'auth.signUp': 'إنشاء حساب',
+            'auth.emailOrUsername': 'البريد الإلكتروني أو اسم المستخدم',
+            'auth.email': 'البريد الإلكتروني',
+            'auth.password': 'كلمة المرور',
+            'auth.confirmPassword': 'تأكيد كلمة المرور',
+            'auth.fullName': 'الاسم الكامل',
+            'auth.createAccount': 'إنشاء حساب',
+            'auth.orContinueWith': 'أو تابع باستخدام',
+            'auth.ssoLogin': 'Casdoor SSO',
+            'auth.brandSubtitle': 'منصة الخدمات المصرفية السيبرانية',
+            'auth.securedBy': 'مؤمّن بواسطة Casdoor · OAuth2 · PKCE',
+            'auth.loginFailed': 'فشل تسجيل الدخول. حاول مرة أخرى.',
+            'auth.signupFailed': 'فشل إنشاء الحساب. حاول مرة أخرى.',
+            'auth.passwordMismatch': 'كلمات المرور غير متطابقة',
+            'auth.passwordTooShort': 'يجب أن تكون كلمة المرور 6 أحرف على الأقل',
 
             // Common
             'common.loading': 'جاري التحميل...',
