@@ -31,7 +31,6 @@ export const Login = () => {
 
     // Sign-Up fields
     const [signupName, setSignupName] = useState('');
-    const [signupEmail, setSignupEmail] = useState('');
     const [signupPassword, setSignupPassword] = useState('');
     const [signupConfirm, setSignupConfirm] = useState('');
 
@@ -87,7 +86,12 @@ export const Login = () => {
             return;
         }
 
-        if (!signupName.trim() || !signupEmail.trim()) {
+        if (signupPassword !== signupConfirm) {
+            setError(t('auth.passwordMismatch'));
+            return;
+        }
+
+        if (!signupName.trim()) {
             setError(t('auth.signupFailed'));
             return;
         }
@@ -96,9 +100,10 @@ export const Login = () => {
 
         try {
             // Call Casdoor's signup API → auto-login → get tokens
+            // Casdoor does not use email in your setup, so we pass an empty string for email
             const tokens = await casdoorSignup(
                 signupName.trim(),
-                signupEmail.trim(),
+                '',
                 signupPassword,
             );
 
@@ -308,21 +313,6 @@ export const Login = () => {
 
                                 <div className="login-field">
                                     <div className="login-field-icon">
-                                        <Mail className="w-4 h-4" />
-                                    </div>
-                                    <input
-                                        type="email"
-                                        placeholder={t('auth.email')}
-                                        value={signupEmail}
-                                        onChange={(e) => setSignupEmail(e.target.value)}
-                                        className="login-input"
-                                        id="signup-email"
-                                        autoComplete="email"
-                                    />
-                                </div>
-
-                                <div className="login-field">
-                                    <div className="login-field-icon">
                                         <Lock className="w-4 h-4" />
                                     </div>
                                     <input
@@ -344,7 +334,13 @@ export const Login = () => {
                                     </button>
                                 </div>
 
-                                <div className="login-field">
+                                <div
+                                    className={clsx(
+                                        'login-field',
+                                        passwordsMatch && 'login-field--ok',
+                                        passwordsMismatch && 'login-field--error'
+                                    )}
+                                >
                                     <div className="login-field-icon">
                                         <Lock className="w-4 h-4" />
                                     </div>
@@ -354,13 +350,6 @@ export const Login = () => {
                                         value={signupConfirm}
                                         onChange={(e) => setSignupConfirm(e.target.value)}
                                         className="login-input"
-                                        style={
-                                            passwordsMatch
-                                                ? { borderColor: '#22c55e' } // green
-                                                : passwordsMismatch
-                                                ? { borderColor: '#ef4444' } // red
-                                                : undefined
-                                        }
                                         id="signup-confirm"
                                         autoComplete="new-password"
                                     />

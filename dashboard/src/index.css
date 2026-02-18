@@ -773,6 +773,14 @@ body {
   box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
 }
 
+.login-field--ok {
+  border-color: #22c55e;
+}
+
+.login-field--error {
+  border-color: #ef4444;
+}
+
 .login-field-icon {
   color: var(--text-muted);
   flex-shrink: 0;
