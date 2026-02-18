@@ -1,7 +1,7 @@
 # Dockerfile.dev - Development image for Spring Boot with Java 21
 # Optimized for hot-reload with Tilt
 
-FROM eclipse-temurin:21-jdk-alpine
+FROM eclipse-temurin:25-jdk-alpine
 
 WORKDIR /app
 
