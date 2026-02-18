@@ -26,7 +26,7 @@ export const Login = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     // Sign-In fields
-    const [email, setEmail] = useState('');
+    const [email, setEmail] = useState(''); // used as username input
     const [password, setPassword] = useState('');
 
     // Sign-Up fields
@@ -62,6 +62,7 @@ export const Login = () => {
 
         try {
             // Call Casdoor's API directly → get tokens
+            // email state actually holds the username; we log in with username
             const tokens = await casdoorLogin(email.trim(), password);
 
             // Store tokens so react-oidc-context picks them up
@@ -80,11 +81,6 @@ export const Login = () => {
     const handleSignUp = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
-
-        if (signupPassword !== signupConfirm) {
-            setError(t('auth.passwordMismatch'));
-            return;
-        }
 
         if (signupPassword.length < 6) {
             setError(t('auth.passwordTooShort'));
@@ -123,6 +119,11 @@ export const Login = () => {
         setIsLoading(true);
         auth.signinRedirect();
     };
+
+    const passwordsMatch =
+        signupConfirm.length > 0 && signupConfirm === signupPassword;
+    const passwordsMismatch =
+        signupConfirm.length > 0 && signupConfirm !== signupPassword;
 
     return (
         <div className={clsx('login-page', isRTL && 'rtl')} dir={isRTL ? 'rtl' : 'ltr'}>
@@ -226,11 +227,11 @@ export const Login = () => {
                             >
                                 <div className="login-field">
                                     <div className="login-field-icon">
-                                        <Mail className="w-4 h-4" />
+                                        <User className="w-4 h-4" />
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder={t('auth.emailOrUsername')}
+                                        placeholder={t('auth.username')}
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         className="login-input"
@@ -295,12 +296,12 @@ export const Login = () => {
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder={t('auth.fullName')}
+                                        placeholder={t('auth.username')}
                                         value={signupName}
                                         onChange={(e) => setSignupName(e.target.value)}
                                         className="login-input"
                                         id="signup-name"
-                                        autoComplete="name"
+                                        autoComplete="username"
                                         autoFocus
                                     />
                                 </div>
@@ -353,6 +354,13 @@ export const Login = () => {
                                         value={signupConfirm}
                                         onChange={(e) => setSignupConfirm(e.target.value)}
                                         className="login-input"
+                                        style={
+                                            passwordsMatch
+                                                ? { borderColor: '#22c55e' } // green
+                                                : passwordsMismatch
+                                                ? { borderColor: '#ef4444' } // red
+                                                : undefined
+                                        }
                                         id="signup-confirm"
                                         autoComplete="new-password"
                                     />

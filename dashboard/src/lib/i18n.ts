@@ -110,6 +110,7 @@ const resources = {
             // Auth
             'auth.signIn': 'Sign In',
             'auth.signUp': 'Sign Up',
+            'auth.username': 'Username',
             'auth.emailOrUsername': 'Email or Username',
             'auth.email': 'Email Address',
             'auth.password': 'Password',
@@ -244,6 +245,7 @@ const resources = {
             // Auth
             'auth.signIn': 'تسجيل الدخول',
             'auth.signUp': 'إنشاء حساب',
+            'auth.username': 'اسم المستخدم',
             'auth.emailOrUsername': 'البريد الإلكتروني أو اسم المستخدم',
             'auth.email': 'البريد الإلكتروني',
             'auth.password': 'كلمة المرور',
