@@ -76,8 +76,8 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 
 jib {
     from {
-        // Use Docker Hub instead of ECR to avoid "No such host: public.ecr.aws" on restricted networks
-        image = "eclipse-temurin:21-jre-alpine"
+        // MCR allows anonymous pulls; Docker Hub eclipse-temurin was returning 401
+        image = "mcr.microsoft.com/openjdk/jdk:21-ubuntu"
     }
     to {
         image = "account-service:latest"

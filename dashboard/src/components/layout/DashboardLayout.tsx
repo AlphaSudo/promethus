@@ -98,7 +98,7 @@ export const DashboardLayout = () => {
                     [isRTL ? 'borderLeft' : 'borderRight']: '1px solid var(--border-primary)',
                 }}
             >
-                <div className="h-full flex flex-col p-6 relative overflow-hidden">
+                <div className="h-full flex flex-col p-6 relative overflow-visible">
                     {/* Background Glow Effect */}
                     <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-neon-blue/5 to-transparent pointer-events-none" />
 
@@ -119,7 +119,7 @@ export const DashboardLayout = () => {
 
                     {/* Account selector (multi-account) */}
                     {accounts.length > 0 && (
-                        <div className="mb-4 relative z-10">
+                        <div className="mb-4 relative z-20">
                             <AccountSelector
                                 accounts={accounts}
                                 selectedAccountId={selectedAccountId}
@@ -130,7 +130,7 @@ export const DashboardLayout = () => {
                     )}
 
                     {/* Navigation */}
-                    <nav className="space-y-2 flex-1 relative z-10">
+                    <nav className="space-y-2 flex-1 relative z-0">
                         <SidebarLink to="/dashboard" icon={LayoutDashboard}>{t('nav.dashboard')}</SidebarLink>
                         <SidebarLink to="/accounts" icon={Wallet}>{t('nav.accounts')}</SidebarLink>
                         <SidebarLink to="/transactions" icon={ArrowLeftRight}>{t('nav.transactions')}</SidebarLink>
