@@ -126,9 +126,9 @@ export const Transfer = () => {
             </div>
 
             <motion.div
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                className="bg-cyber-gray/50 border border-white/5 rounded-3xl p-8 backdrop-blur-sm relative overflow-hidden"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="bg-cyber-gray/50 border border-white/5 rounded-3xl p-8 backdrop-blur-sm relative overflow-visible"
             >
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-blue/5 rounded-full blur-3xl -z-10" />
 
@@ -143,7 +143,7 @@ export const Transfer = () => {
                                 if (v !== OTHER_RECIPIENT) setToAccountId(v);
                                 setFieldErrors(prev => ({ ...prev, toAccountId: '' }));
                             }}
-                            className="w-full rounded-xl border px-3 py-2.5 font-mono"
+                            className="w-full rounded-xl border px-3 py-2.5 font-mono text-sm bg-transparent focus:outline-none focus:ring-2 focus:ring-neon-blue/70"
                             style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
                         >
                             <option value="">— Select beneficiary —</option>
