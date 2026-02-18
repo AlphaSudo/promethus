@@ -1,18 +1,65 @@
-# 🔥 Project Prometheus - Banking Platform
+# Project Prometheus — Banking Platform (v1)
 
-> *A production-grade fintech platform demonstrating when and why to use specific technologies, patterns, and architectures.*
+Production-grade fintech platform showcasing **hexagonal architecture**, **event sourcing**, and an opinionated **Kubernetes-first** developer experience.
+
+> **Not production-ready**: this is a learning/portfolio platform. It is not security-audited and must not be used to process real money.
 
 ---
 
 ## 📖 Table of Contents
 
+- [Quickstart](#-quickstart)
 - [Philosophy](#-philosophy)
 - [Architecture Overview](#-architecture-overview)
 - [Technology Stack](#-technology-stack)
 - [Design Patterns](#-design-patterns)
-- [Infrastructure Decisions](#-infrastructure-decisions)
 - [Security Architecture](#-security-architecture)
-- [Getting Started](#-getting-started)
+- [Infrastructure Decisions](#-infrastructure-decisions)
+- [Project Structure](#-project-structure)
+- [Further Reading](#-further-reading)
+- [License](#-license)
+
+---
+
+## 🚀 Quickstart
+
+### Option A (recommended on Windows): K3s in WSL2 + Tilt on Windows
+
+1. **Start PowerShell as Administrator**.
+2. **Connect Windows `kubectl`/Tilt to K3s (WSL2)**:
+
+```powershell
+.\scripts\k3s-connect.ps1
+```
+
+3. **Start the backend via Tilt**:
+
+```powershell
+tilt up --stream=true
+```
+
+4. **Run the dashboard (separate terminal)**:
+
+```powershell
+cd dashboard
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+### Option B: Local k3d cluster
+
+If you prefer **k3d** instead of WSL2 K3s, use:
+
+```powershell
+.\infrastructure\local\setup-local.ps1
+tilt up --stream=true
+```
+
+### Secrets and env files
+
+- **Do not commit** `.env` files. This repo includes `dashboard/.env.example`; copy it to `dashboard/.env` and fill in your local values.
+- If you previously cloned an older version, **rotate any leaked client secrets** immediately.
 
 ---
 
@@ -440,28 +487,24 @@ prometheus/
 
 ---
 
-## 🚀 Getting Started
+## 🧑‍💻 Local development
 
-### Prerequisites
+The fastest path is the [Quickstart](#-quickstart) at the top of this README.
 
-- Docker Desktop (8GB+ RAM configured)
-- kubectl, Helm, k3d, Tilt
+### Prerequisites (typical)
 
-### Quick Start
+- Docker Desktop (8GB+ RAM recommended)
+- `kubectl`
+- `helm`
+- `tilt`
+- Node.js (for `dashboard/`)
+- Either:
+  - **WSL2 + K3s** (recommended on Windows), or
+  - **k3d** (local Docker-based Kubernetes)
 
-```bash
-# 1. Create local cluster
-k3d cluster create --config infrastructure/local/k3d-config.yaml
+### Common endpoints
 
-# 2. Start development
-tilt up
-
-# 3. Access services
-#    PostgreSQL:  localhost:15432
-#    Redis:       localhost:6379
-#    Keycloak:    localhost:8081
-#    Tilt UI:     localhost:10350
-```
+- Tilt UI: `http://localhost:10350`
 
 ---
 
@@ -487,4 +530,10 @@ tilt up
 ---
 
 > *"The best architecture is the one that defers decisions until they absolutely must be made—and makes those decisions reversible when possible."*
+
+---
+
+## 📄 License
+
+Licensed under the **Apache License 2.0**. See [`LICENSE`](./LICENSE).
 
