@@ -92,14 +92,17 @@ export function useSelectedAccountId(ownerId: string, accounts: AccountSummary[]
     }, [ownerId, accounts]);
 
     useEffect(() => {
+        // Listen for external changes (e.g. another component calling setGlobalSelectedId)
         const listener = () => {
-            setSelectedIdState(getOrInitializeSelectedId(ownerId, accounts));
+            // Read directly from global state — do NOT call getOrInitializeSelectedId
+            // because the `accounts` in this closure may be stale.
+            const current = selectedAccountState[ownerId] ?? getStoredSelectedId(ownerId);
+            setSelectedIdState(current);
         };
         selectedAccountListeners.add(listener);
         return () => {
             selectedAccountListeners.delete(listener);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ownerId]);
 
     const setSelectedId = useCallback(
