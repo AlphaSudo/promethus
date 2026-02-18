@@ -1,0 +1,34 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+.idea/
+.vscode/
+*.iml
+
+# Env files (never commit secrets)
+.env
+.env.*
+!.env.example
+dashboard/.env
+dashboard/.env.*
+!dashboard/.env.example
+
+# Node / Vite
+node_modules/
+dist/
+build/
+.npm/
+.yarn/
+
+# Java / Gradle / Maven
+**/build/
+**/.gradle/
+**/out/
+**/target/
+*.class
+*.log
+
+# Tilt
+.tiltbuild/
