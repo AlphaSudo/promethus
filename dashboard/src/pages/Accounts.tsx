@@ -12,6 +12,16 @@ import { toast } from 'sonner';
 import { Currency } from '../lib/types';
 import type { AccountSummary } from '../lib/types';
 
+const COLOR_OPTIONS = [
+    '#0ea5e9', // cyan/blue
+    '#22c55e', // green
+    '#f97316', // orange
+    '#eab308', // yellow
+    '#a855f7', // purple
+    '#ec4899', // pink
+    '#6b7280', // gray
+] as const;
+
 export const Accounts = () => {
     const { t } = useTranslation();
     const { account: userAccount } = useUserAccount();
@@ -161,12 +171,28 @@ export const Accounts = () => {
                         onChange={(e) => setNickname(e.target.value)}
                         placeholder="e.g. Main"
                     />
-                    <Input
-                        label="Color (hex)"
-                        value={colorHex}
-                        onChange={(e) => setColorHex(e.target.value)}
-                        placeholder="#00f3ff"
-                    />
+                    <div className="space-y-2">
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Color</p>
+                        <div className="flex flex-wrap gap-2">
+                            {COLOR_OPTIONS.map((color) => {
+                                const selected = colorHex === color;
+                                return (
+                                    <button
+                                        key={color}
+                                        type="button"
+                                        onClick={() => setColorHex(selected ? '' : color)}
+                                        className="w-8 h-8 rounded-lg flex items-center justify-center border transition-transform hover:scale-105"
+                                        style={{
+                                            backgroundColor: color,
+                                            borderColor: selected ? 'white' : 'transparent',
+                                        }}
+                                    >
+                                        {selected && <Check className="w-4 h-4 text-white" />}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                     <label className="flex items-center gap-2 cursor-pointer">
                         <input
                             type="checkbox"
