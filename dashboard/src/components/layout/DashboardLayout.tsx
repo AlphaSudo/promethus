@@ -71,9 +71,10 @@ export const DashboardLayout = () => {
 
     const handleAccountSelect = (accountId: string) => {
         setSelectedAccountId(accountId);
-        // Invalidate all banking queries so the dashboard reloads with the new account's data
+        // Invalidate banking transaction/balance queries so they reload for the new account.
+        // Do NOT invalidate 'userAccount' — that's the owner's primary account fallback and
+        // invalidating it causes a brief undefined flash that breaks the dashboard display.
         queryClient.invalidateQueries({ queryKey: ['banking'] });
-        queryClient.invalidateQueries({ queryKey: ['userAccount'] });
     };
 
     return (

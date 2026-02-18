@@ -25,10 +25,11 @@ export const Home = () => {
 
     // Multi-account: use active (selected) account, fallback to single account from JWT
     const { account: userAccount, accountId: userAccountId, isLoading: userAccountLoading, error: accountError } = useUserAccount();
-    const { activeAccount, accountId: activeAccountId, isLoading: activeAccountLoading } = useActiveAccount();
+    const { activeAccount, accountId: activeAccountId } = useActiveAccount();
     const accountId = activeAccountId || userAccountId;
     const account = activeAccount ?? userAccount;
-    const accountLoading = userAccountLoading || activeAccountLoading;
+    // Only show skeleton on initial load — not on account switch (React Query handles data refresh)
+    const accountLoading = userAccountLoading && !account;
 
     // Modals state
     const [activeModal, setActiveModal] = useState<'deposit' | 'withdraw' | null>(null);
@@ -149,7 +150,7 @@ export const Home = () => {
     }
 
     return (
-        <div key={accountId} className="space-y-8 pb-20">
+        <div className="space-y-8 pb-20">
             {/* Header */}
             <div className="flex justify-between items-center">
                 <div>
