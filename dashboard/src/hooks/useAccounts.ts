@@ -6,6 +6,10 @@ import type { AccountSummary } from '../lib/types';
 
 const SELECTED_ACCOUNT_KEY = 'prometheus_selected_account_';
 
+// Simple in-memory store so all components share the same selected account state
+const selectedAccountState: Record<string, string | null> = {};
+const selectedAccountListeners = new Set<() => void>();
+
 function getStoredSelectedId(ownerId: string): string | null {
     try {
         return localStorage.getItem(SELECTED_ACCOUNT_KEY + ownerId);
@@ -21,6 +25,34 @@ function setStoredSelectedId(ownerId: string, accountId: string | null) {
     } catch {
         /* ignore */
     }
+}
+
+function getOrInitializeSelectedId(ownerId: string, accounts: AccountSummary[]): string | null {
+    if (!ownerId) return null;
+
+    let current = selectedAccountState[ownerId] ?? getStoredSelectedId(ownerId);
+
+    if (current && accounts.some((a) => a.accountId === current)) {
+        return current;
+    }
+
+    if (accounts.length > 0) {
+        const primary = accounts.find((a) => a.isPrimary) ?? accounts[0];
+        current = primary.accountId;
+    } else {
+        current = null;
+    }
+
+    selectedAccountState[ownerId] = current;
+    setStoredSelectedId(ownerId, current);
+    return current;
+}
+
+function setGlobalSelectedId(ownerId: string, accountId: string | null) {
+    if (!ownerId) return;
+    selectedAccountState[ownerId] = accountId;
+    setStoredSelectedId(ownerId, accountId);
+    selectedAccountListeners.forEach((notify) => notify());
 }
 
 /**
@@ -50,25 +82,29 @@ export function useAccounts() {
  * Selected account id state (synced to localStorage).
  */
 export function useSelectedAccountId(ownerId: string, accounts: AccountSummary[]) {
-    const [selectedId, setSelectedIdState] = useState<string | null>(() => getStoredSelectedId(ownerId));
+    const [selectedId, setSelectedIdState] = useState<string | null>(() =>
+        getOrInitializeSelectedId(ownerId, accounts)
+    );
 
     useEffect(() => {
-        const stored = getStoredSelectedId(ownerId);
-        if (stored && accounts.some((a) => a.accountId === stored)) {
-            setSelectedIdState(stored);
-        } else if (accounts.length > 0) {
-            const primary = accounts.find((a) => a.isPrimary) ?? accounts[0];
-            setSelectedIdState(primary.accountId);
-            setStoredSelectedId(ownerId, primary.accountId);
-        } else {
-            setSelectedIdState(null);
-        }
+        // Sync with global store whenever owner or accounts change
+        setSelectedIdState(getOrInitializeSelectedId(ownerId, accounts));
     }, [ownerId, accounts]);
+
+    useEffect(() => {
+        const listener = () => {
+            setSelectedIdState(getOrInitializeSelectedId(ownerId, accounts));
+        };
+        selectedAccountListeners.add(listener);
+        return () => {
+            selectedAccountListeners.delete(listener);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ownerId]);
 
     const setSelectedId = useCallback(
         (accountId: string) => {
-            setSelectedIdState(accountId);
-            setStoredSelectedId(ownerId, accountId);
+            setGlobalSelectedId(ownerId, accountId);
         },
         [ownerId]
     );
