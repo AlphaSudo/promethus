@@ -25,10 +25,10 @@ export const Home = () => {
 
     // Multi-account: use active (selected) account, fallback to single account from JWT
     const { account: userAccount, accountId: userAccountId, isLoading: userAccountLoading, error: accountError } = useUserAccount();
-    const { activeAccount, accountId: activeAccountId } = useActiveAccount();
+    const { activeAccount, accountId: activeAccountId, isLoading: activeAccountLoading } = useActiveAccount();
     const accountId = activeAccountId || userAccountId;
     const account = activeAccount ?? userAccount;
-    const accountLoading = userAccountLoading;
+    const accountLoading = userAccountLoading || activeAccountLoading;
 
     // Modals state
     const [activeModal, setActiveModal] = useState<'deposit' | 'withdraw' | null>(null);
@@ -149,7 +149,7 @@ export const Home = () => {
     }
 
     return (
-        <div className="space-y-8 pb-20">
+        <div key={accountId} className="space-y-8 pb-20">
             {/* Header */}
             <div className="flex justify-between items-center">
                 <div>

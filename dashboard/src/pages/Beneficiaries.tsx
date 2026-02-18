@@ -142,17 +142,23 @@ export const Beneficiaries = () => {
                         placeholder="Optional reference"
                     />
                     <div>
-                        <label className="block text-sm mb-1" style={{ color: 'var(--text-secondary)' }}>Group</label>
+                        <label className="block text-sm mb-1.5" style={{ color: 'var(--text-secondary)' }}>Group</label>
                         <select
                             value={group}
                             onChange={(e) => setGroup(e.target.value)}
-                            className="w-full rounded-xl border px-3 py-2"
-                            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
+                            className="w-full rounded-xl border-2 px-4 py-3 font-mono text-sm focus:outline-none transition-all duration-200"
+                            style={{
+                                backgroundColor: 'var(--input-bg)',
+                                borderColor: 'var(--border-primary)',
+                                color: 'var(--text-primary)',
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent-blue)'; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = 'var(--border-primary)'; }}
                         >
-                            <option value="OTHER">Other</option>
-                            <option value="FAMILY">Family</option>
-                            <option value="FRIENDS">Friends</option>
-                            <option value="BUSINESS">Business</option>
+                            <option value="OTHER" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>Other</option>
+                            <option value="FAMILY" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>Family</option>
+                            <option value="FRIENDS" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>Friends</option>
+                            <option value="BUSINESS" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>Business</option>
                         </select>
                     </div>
                     {error && <p className="text-sm text-red-400">{error}</p>}

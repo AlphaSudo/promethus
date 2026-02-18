@@ -126,15 +126,15 @@ export const Transfer = () => {
             </div>
 
             <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="bg-cyber-gray/50 border border-white/5 rounded-3xl p-8 backdrop-blur-sm relative overflow-visible"
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                className="bg-cyber-gray/50 border border-white/5 rounded-3xl p-8 backdrop-blur-sm relative overflow-visible"
             >
                 <div className="absolute top-0 right-0 w-64 h-64 bg-neon-blue/5 rounded-full blur-3xl -z-10" />
 
                 <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
                     <div>
-                        <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Send to</label>
+                        <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>Send to</label>
                         <select
                             value={recipientMode}
                             onChange={(e) => {
@@ -143,21 +143,38 @@ export const Transfer = () => {
                                 if (v !== OTHER_RECIPIENT) setToAccountId(v);
                                 setFieldErrors(prev => ({ ...prev, toAccountId: '' }));
                             }}
-                            className="w-full rounded-xl border px-3 py-2.5 font-mono text-sm bg-transparent focus:outline-none focus:ring-2 focus:ring-neon-blue/70"
-                            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-primary)', color: 'var(--text-primary)' }}
+                            className="w-full rounded-xl border-2 px-4 py-3 font-mono text-sm focus:outline-none transition-all duration-200"
+                            style={{
+                                backgroundColor: 'var(--input-bg)',
+                                borderColor: fieldErrors.toAccountId ? '#ef4444' : 'var(--border-primary)',
+                                color: 'var(--text-primary)',
+                                appearance: 'auto',
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent-blue)'; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = fieldErrors.toAccountId ? '#ef4444' : 'var(--border-primary)'; }}
                         >
-                            <option value="">— Select beneficiary —</option>
+                            <option
+                                value=""
+                                style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-muted)' }}
+                            >— Select beneficiary —</option>
                             {beneficiaries.map((b) => (
-                                <option key={b.id} value={b.targetAccountId}>{b.name} ({b.targetAccountId.slice(0, 8)}…)</option>
+                                <option
+                                    key={b.id}
+                                    value={b.targetAccountId}
+                                    style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
+                                >{b.name} ({b.targetAccountId.slice(0, 8)}…)</option>
                             ))}
-                            <option value={OTHER_RECIPIENT}>Other (enter account ID)</option>
+                            <option
+                                value={OTHER_RECIPIENT}
+                                style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
+                            >Other (enter account ID)</option>
                         </select>
                         {recipientMode === OTHER_RECIPIENT && (
                             <Input
                                 label={t('transfer.recipient')}
                                 value={toAccountId}
                                 onChange={(e) => { setToAccountId(e.target.value); setFieldErrors(prev => ({ ...prev, toAccountId: '' })); }}
-                                className="font-mono mt-2"
+                                className="font-mono mt-3"
                                 error={fieldErrors.toAccountId}
                                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                             />

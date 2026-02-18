@@ -1236,3 +1236,182 @@ body {
 [data-theme="light"] .animate-pulse {
   opacity: 0.7;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   SELECT ELEMENT — Global theme-aware styling
+   ═══════════════════════════════════════════════════════════════ */
+
+select {
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+  border-color: var(--border-primary);
+}
+
+select option {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LIGHT MODE — Additional Contrast Fixes
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Balance card gradient text in light mode */
+[data-theme="light"] .text-4xl.text-gray-500 {
+  color: var(--text-muted) !important;
+}
+
+/* Fix action buttons in light mode — they use bg-cyber-gray/30 which is dark */
+[data-theme="light"] .hover\:bg-neon-blue\/20:hover {
+  background-color: rgba(2, 132, 199, 0.12) !important;
+}
+
+[data-theme="light"] .hover\:bg-neon-green\/20:hover {
+  background-color: rgba(22, 163, 74, 0.12) !important;
+}
+
+[data-theme="light"] .hover\:bg-neon-pink\/20:hover {
+  background-color: rgba(219, 39, 119, 0.12) !important;
+}
+
+[data-theme="light"] .hover\:border-neon-blue\/50:hover {
+  border-color: rgba(2, 132, 199, 0.4) !important;
+}
+
+[data-theme="light"] .hover\:border-neon-green\/50:hover {
+  border-color: rgba(22, 163, 74, 0.4) !important;
+}
+
+[data-theme="light"] .hover\:border-neon-pink\/50:hover {
+  border-color: rgba(219, 39, 119, 0.4) !important;
+}
+
+[data-theme="light"] .hover\:text-neon-blue:hover {
+  color: var(--accent-blue) !important;
+}
+
+[data-theme="light"] .hover\:text-neon-green:hover {
+  color: var(--money-positive) !important;
+}
+
+[data-theme="light"] .hover\:text-neon-pink:hover {
+  color: var(--accent-pink) !important;
+}
+
+/* Sidebar nav active link in light mode */
+[data-theme="light"] .bg-neon-blue\/10 {
+  background-color: rgba(2, 132, 199, 0.1) !important;
+}
+
+[data-theme="light"] .border-neon-blue\/50 {
+  border-color: rgba(2, 132, 199, 0.35) !important;
+}
+
+/* Sidebar nav hover in light mode */
+[data-theme="light"] .hover\:text-white:hover {
+  color: var(--text-primary) !important;
+}
+
+[data-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: var(--bg-elevated) !important;
+}
+
+[data-theme="light"] .hover\:border-white\/10:hover {
+  border-color: var(--border-hover) !important;
+}
+
+/* Sidebar gradient text fix */
+[data-theme="light"] .bg-gradient-to-r.from-white.to-gray-400 {
+  --tw-gradient-from: var(--text-primary) !important;
+  --tw-gradient-to: var(--text-secondary) !important;
+}
+
+/* System online badge in light mode */
+[data-theme="light"] .border-neon-green\/20 {
+  border-color: var(--money-positive-border) !important;
+}
+
+[data-theme="light"] .bg-neon-green\/5 {
+  background-color: var(--money-positive-bg) !important;
+}
+
+/* Balance card account type / status badges */
+[data-theme="light"] .bg-white\/5 {
+  background-color: var(--bg-elevated) !important;
+}
+
+[data-theme="light"] .border-white\/5 {
+  border-color: var(--border-primary) !important;
+}
+
+/* Transfer card background */
+[data-theme="light"] .bg-neon-blue\/5 {
+  background-color: rgba(2, 132, 199, 0.04) !important;
+}
+
+/* Recent activity section header accent bar */
+[data-theme="light"] .bg-neon-purple {
+  background-color: var(--accent-purple) !important;
+}
+
+[data-theme="light"] .shadow-\[0_0_10px_\#bc13fe\] {
+  box-shadow: 0 0 8px rgba(124, 58, 237, 0.3) !important;
+}
+
+/* Action panel header text */
+[data-theme="light"] .text-gray-400 {
+  color: var(--text-secondary) !important;
+}
+
+/* Modal cancel button */
+[data-theme="light"] .border-white\/10 {
+  border-color: var(--border-primary) !important;
+}
+
+/* Skeleton loaders in light mode */
+[data-theme="light"] .bg-white\/5.animate-pulse,
+[data-theme="light"] .animate-pulse.bg-white\/5 {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Transaction table row hover */
+[data-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: rgba(0, 0, 0, 0.03) !important;
+}
+
+/* Neon blue focus ring */
+[data-theme="light"] .focus\:ring-neon-blue\/70:focus {
+  --tw-ring-color: rgba(2, 132, 199, 0.4) !important;
+}
+
+/* Input focus shadow */
+[data-theme="light"] .focus\:shadow-\[0_0_10px_rgba\(0\,243\,255\,0\.15\)\]:focus {
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1) !important;
+}
+
+/* Sidebar logo gradient fix */
+[data-theme="light"] .bg-gradient-to-br.from-neon-blue.to-neon-purple {
+  background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)) !important;
+}
+
+/* Balance card glow effect */
+[data-theme="light"] .shadow-\[0_0_30px_rgba\(0\,243\,255\,0\.1\)\] {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Transfer page card */
+[data-theme="light"] .shadow-\[0_0_20px_rgba\(0\,243\,255\,0\.2\)\] {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Transfer submit button */
+[data-theme="light"] .hover\:shadow-\[0_0_30px_rgba\(255\,255\,255\,0\.4\)\]:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Accounts page and other pages with bg-cyber-gray */
+[data-theme="light"] .rounded-3xl.bg-cyber-gray\/50,
+[data-theme="light"] .rounded-2xl.bg-cyber-gray\/50 {
+  background-color: var(--bg-card) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06) !important;
+}

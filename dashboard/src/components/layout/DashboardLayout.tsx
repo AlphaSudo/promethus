@@ -69,6 +69,13 @@ export const DashboardLayout = () => {
         await auth.signoutRedirect();
     };
 
+    const handleAccountSelect = (accountId: string) => {
+        setSelectedAccountId(accountId);
+        // Invalidate all banking queries so the dashboard reloads with the new account's data
+        queryClient.invalidateQueries({ queryKey: ['banking'] });
+        queryClient.invalidateQueries({ queryKey: ['userAccount'] });
+    };
+
     return (
         <div className="flex min-h-screen" dir={isRTL ? 'rtl' : 'ltr'} style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
             {/* Mobile Menu Button */}
@@ -123,7 +130,7 @@ export const DashboardLayout = () => {
                             <AccountSelector
                                 accounts={accounts}
                                 selectedAccountId={selectedAccountId}
-                                onSelect={setSelectedAccountId}
+                                onSelect={handleAccountSelect}
                                 isLoading={accountsLoading}
                             />
                         </div>
