@@ -775,8 +775,26 @@ body {
 
 /* For confirm-password field: keep red/green border visible, no blue focus ring */
 .login-field--no-focus:focus-within {
-  border-color: inherit;
+  border-color: var(--border-primary);
+  /* default when no match state yet */
   box-shadow: none;
+}
+
+/* When focused AND matching — keep green */
+.login-field--no-focus.login-field--ok:focus-within {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.1);
+}
+
+/* When focused AND mismatching — keep red */
+.login-field--no-focus.login-field--error:focus-within {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+}
+
+/* Don't turn the icon blue on focus for this field */
+.login-field--no-focus:focus-within .login-field-icon {
+  color: var(--text-muted);
 }
 
 .login-field--ok {
