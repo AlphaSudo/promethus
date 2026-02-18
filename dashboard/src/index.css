@@ -773,6 +773,12 @@ body {
   box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
 }
 
+/* For confirm-password field: keep red/green border visible, no blue focus ring */
+.login-field--no-focus:focus-within {
+  border-color: inherit;
+  box-shadow: none;
+}
+
 .login-field--ok {
   border-color: #22c55e;
 }

@@ -337,6 +337,7 @@ export const Login = () => {
                                 <div
                                     className={clsx(
                                         'login-field',
+                                        'login-field--no-focus',
                                         passwordsMatch && 'login-field--ok',
                                         passwordsMismatch && 'login-field--error'
                                     )}
