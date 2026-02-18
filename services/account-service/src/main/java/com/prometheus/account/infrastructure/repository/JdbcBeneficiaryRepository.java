@@ -49,21 +49,24 @@ public class JdbcBeneficiaryRepository implements BeneficiaryRepository {
         if (beneficiary.id() == null) {
             UUID id = UUID.randomUUID();
             Instant now = Instant.now();
-            jdbc.update("""
-                    INSERT INTO beneficiaries (id, owner_id, name, account_number, target_account_id, beneficiary_group, verified, color, image_url, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
+            java.sql.Timestamp tsNow = java.sql.Timestamp.from(now);
+            jdbc.update(
+                    """
+                            INSERT INTO beneficiaries (id, owner_id, name, account_number, target_account_id, beneficiary_group, verified, color, image_url, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
                     id, beneficiary.ownerId(), beneficiary.name(), beneficiary.accountNumber(),
                     beneficiary.targetAccountId(), beneficiary.beneficiaryGroup(), beneficiary.verified(),
-                    beneficiary.color(), beneficiary.imageUrl(), now, now);
+                    beneficiary.color(), beneficiary.imageUrl(), tsNow, tsNow);
             return new Beneficiary(id, beneficiary.ownerId(), beneficiary.name(), beneficiary.accountNumber(),
                     beneficiary.targetAccountId(), beneficiary.beneficiaryGroup(), beneficiary.verified(),
                     beneficiary.color(), beneficiary.imageUrl(), now, now);
         } else {
-            jdbc.update("""
-                    UPDATE beneficiaries SET name = ?, account_number = ?, target_account_id = ?, beneficiary_group = ?, verified = ?, color = ?, image_url = ?, updated_at = NOW()
-                    WHERE id = ?
-                    """,
+            jdbc.update(
+                    """
+                            UPDATE beneficiaries SET name = ?, account_number = ?, target_account_id = ?, beneficiary_group = ?, verified = ?, color = ?, image_url = ?, updated_at = NOW()
+                            WHERE id = ?
+                            """,
                     beneficiary.name(), beneficiary.accountNumber(), beneficiary.targetAccountId(),
                     beneficiary.beneficiaryGroup(), beneficiary.verified(), beneficiary.color(), beneficiary.imageUrl(),
                     beneficiary.id());
@@ -89,7 +92,8 @@ public class JdbcBeneficiaryRepository implements BeneficiaryRepository {
         @Override
         public Beneficiary mapRow(ResultSet rs, int rowNum) throws SQLException {
             UUID id = rs.getObject("id") instanceof UUID u ? u : UUID.fromString(rs.getString("id"));
-            UUID targetId = rs.getObject("target_account_id") instanceof UUID u ? u : UUID.fromString(rs.getString("target_account_id"));
+            UUID targetId = rs.getObject("target_account_id") instanceof UUID u ? u
+                    : UUID.fromString(rs.getString("target_account_id"));
             return new Beneficiary(
                     id,
                     rs.getString("owner_id"),

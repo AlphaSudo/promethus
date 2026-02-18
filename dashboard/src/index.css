@@ -1433,3 +1433,85 @@ select option {
   background-color: var(--bg-card) !important;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06) !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   BENEFICIARY — Delete button & confirm button
+   ═══════════════════════════════════════════════════════════════ */
+
+.beneficiary-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.05);
+  transition: color 0.2s ease, border-color 0.2s ease,
+    background 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.beneficiary-delete-btn:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
+}
+
+.beneficiary-delete-btn:focus-visible {
+  outline: none;
+  color: #ef4444;
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25),
+    0 0 16px rgba(239, 68, 68, 0.4);
+}
+
+/* Confirm delete button in modal */
+.beneficiary-delete-confirm-btn {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #fff;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  transition: background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.beneficiary-delete-confirm-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+}
+
+.beneficiary-delete-confirm-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3),
+    0 0 20px rgba(239, 68, 68, 0.4);
+}
+
+.beneficiary-delete-confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Light mode adjustments */
+[data-theme="light"] .beneficiary-delete-btn {
+  border-color: rgba(220, 38, 38, 0.2);
+  color: rgba(220, 38, 38, 0.55);
+  background: rgba(220, 38, 38, 0.04);
+}
+
+[data-theme="light"] .beneficiary-delete-btn:hover {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.6);
+  background: rgba(220, 38, 38, 0.08);
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.2);
+}
+
+[data-theme="light"] .beneficiary-delete-btn:focus-visible {
+  color: #dc2626;
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2),
+    0 0 12px rgba(220, 38, 38, 0.25);
+}
